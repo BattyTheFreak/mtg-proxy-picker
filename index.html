@@ -49,6 +49,7 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot .plate{position:absolute;left:6px;right:6px;bottom:6px;background:#0d0b16d9;color:#fff;border-radius:8px;padding:4px 6px;font:600 12px/1.25 Inter;text-align:start}
 .slot .badge{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font:800 12px Rubik;background:#0d0b16d9;color:#fff;padding:0 6px}
 .slot.done .badge{background:var(--G);color:#062b16}
+.slot.back::before{content:"BACK";position:absolute;top:6px;left:6px;z-index:1;border-radius:99px;padding:2px 8px;font:800 11px Rubik;background:#0d0b16d9;color:#fff}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:none}
 .sheet.open{display:block}
 .shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px max(3vw,16px);border-bottom:2px solid var(--line)}
@@ -255,8 +256,12 @@ async function buildDeck(name, text, keepPicks) {
   const { found, missing } = await collection(wanted.map(w => ({ name: w.name })));
   const qty = new Map(wanted.map(w => [w.name.toLowerCase(), w.qty]));
   const qtyOf = c => qty.get(c.name.toLowerCase()) || qty.get(c.name.split(' // ')[0].toLowerCase()) || 1;
-  const roots = [];   // {card, kind, made_by, qty}
-  for (const c of found) roots.push({ card: c, kind: 'card', qty: qtyOf(c) });
+  const roots = [], basics = [];   // roots: {card, kind, made_by, qty}
+  for (const c of found) {
+    // The operator plays one fixed full-art basic everywhere, so basics are never picked.
+    if (/^Basic\b/.test(c.type_line || '')) { basics.push(`${qtyOf(c)} ${c.name}`); continue; }
+    roots.push({ card: c, kind: 'card', qty: qtyOf(c) });
+  }
   const notFound = [];
   for (const m of missing) {                                     // tokens, emblems, The Monarch, typed in the list
     const hits = await searchAll(`!"${m.name}"`, 'art');
@@ -321,17 +326,20 @@ async function buildDeck(name, text, keepPicks) {
       }
       opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
-      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts });
+      const front = fi ? c.card_faces[0].name : nm;
+      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts,
+        ...(fi ? { back_of: front } : {}), front, face: fi || 0 });
     }
   }
-  entries.sort((a, b) => a.name.localeCompare(b.name));
+  // A back face sits right after its front: each face is printed as its own card.
+  entries.sort((a, b) => a.front.localeCompare(b.front) || a.face - b.face);
   const old = store.decks[name];
-  store.decks[name] = { list: text, built: new Date().toLocaleString(), entries, notFound, picks: keepPicks && old ? old.picks : {} };
+  store.decks[name] = { list: text, built: new Date().toLocaleString(), entries, notFound, basics, picks: keepPicks && old ? old.picks : {} };
   // Drop picks whose art is gone after a refresh.
   for (const [s, p] of Object.entries(store.decks[name].picks)) { const e = entries.find(x => x.slug === s); if (!e || !e.opts.some(o => o.k === p.k)) delete store.decks[name].picks[s]; }
   persist();
   progress(0, 0);
-  msg(notFound.length ? `Not found on Scryfall: ${notFound.join(', ')}. Check the spelling.` : '', notFound.length > 0);
+  deckNote(store.decks[name]);
 }
 
 // ---------- images: mtgpics first, Scryfall only as the fallback ----------
@@ -382,7 +390,12 @@ function renderChips() {
 function openDeck(name) {
   deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
   $('tools').hidden = false; renderChips(); renderWall();
-  const d = D(); if (d.notFound && d.notFound.length) msg(`Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.`, true); else msg('');
+  deckNote(D());
+}
+function deckNote(d) {
+  const bad = d.notFound && d.notFound.length;
+  msg([bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
+    d.basics && d.basics.length ? `Basics left out (you use your own): ${d.basics.join(', ')}.` : ''].filter(Boolean).join(' '), bad);
 }
 function ring() {
   const d = D(), done = d ? Object.keys(d.picks).length : 0, n = d ? d.entries.length : 0;
@@ -406,7 +419,8 @@ function renderWall() {
 function slot(e) {
   const p = D().picks[e.slug];
   const b = el('button', 'slot' + (p ? ' done' : ''));
-  b.setAttribute('aria-label', `${e.name}${p ? ', picked' : `, ${e.opts.length} arts`}`);
+  b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? ', picked' : `, ${e.opts.length} arts`}`);
+  if (e.back_of) b.classList.add('back');
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
   b.append(el('span', 'badge', p ? 'OK' : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
@@ -416,7 +430,7 @@ function slot(e) {
 
 function openSheet(e) {
   cur = e; shown = PAGE;
-  $('stitle').textContent = e.name;
+  $('stitle').textContent = e.back_of ? `${e.name} (back of ${e.back_of})` : e.name;
   $('sstripe').style.background = manaFill(e.colors);
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
