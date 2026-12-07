@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxy Art Picker</title>
+<meta name="description" content="Paste a Magic: The Gathering decklist and pick bare, full-resolution art for every card, token and extra, from mtgpics first and Scryfall as the fallback.">
+<style>
+/* A binder page of card sleeves, tinted by mana colour until the art goes in.
+   Night-ink ground, the five mana colours at full strength, tier shapes: gold diamond, blue circle,
+   orange triangle, grey square. Rubik for display, Inter for text. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Rubik:wght@700;800&display=swap');
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1fb,#141221);--panel:light-dark(#ffffff,#201d33);--panel2:light-dark(#ece7f8,#2a2643);
+--ink:light-dark(#1d1a2b,#f3f0ff);--mute:light-dark(#655f80,#a9a3c7);--line:light-dark(#dcd5ef,#363152);
+--W:#f6dd8a;--U:#3c9dff;--B:#a66cf0;--R:#ff5a3c;--G:#2fcf78;--C:#b9b6cc;
+--t0:#ffc531;--t1:#3c9dff;--t2:#ff8a2b;--t3:#8f8aa8;--red:#e8202a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);padding:0 14px;font-weight:600}
+button[disabled]{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--t0);outline-offset:2px}
+.band{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px max(3vw,16px) 10px;border-bottom:2px solid var(--line)}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;max-width:1240px;margin:0 auto}
+.ring{width:84px;height:84px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 20px/1 Rubik,sans-serif;text-align:center}
+.ring b small{display:block;font:600 11px Inter;color:var(--mute)}
+h1{font:800 clamp(24px,5vw,40px)/1.05 Rubik,sans-serif;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.orbs{display:inline-flex}.orbs i{width:18px;height:18px;border-radius:50%;margin-inline-start:-5px;border:2px solid var(--bg)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
+.chip{flex:none;border-radius:99px;min-height:38px;padding:0 14px;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{border-style:dashed}
+main{max-width:1240px;margin:0 auto;padding:10px max(3vw,16px) 90px}
+.note{color:var(--mute);font-size:14px;margin:8px 0}
+.warn{color:var(--red);font-size:14px;margin:8px 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tools button{font-size:14px;min-height:40px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--W),var(--U),var(--B),var(--R),var(--G))}
+h2{font:800 20px Rubik,sans-serif;margin:22px 0 10px;display:flex;align-items:center;gap:10px}
+h2 span{font:600 13px Inter;color:var(--mute)}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.slot{position:relative;aspect-ratio:5/7;border-radius:12px;border:0;padding:0;overflow:hidden;background:var(--panel2);min-height:0;box-shadow:0 2px 0 var(--line)}
+.slot .tint{position:absolute;inset:0;opacity:.9}
+.slot .tint::after{content:"";position:absolute;inset:18% 14% 30%;border-radius:50%;background:radial-gradient(circle,#fff6 0,#fff0 70%)}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot .plate{position:absolute;left:6px;right:6px;bottom:6px;background:#0d0b16d9;color:#fff;border-radius:8px;padding:4px 6px;font:600 12px/1.25 Inter;text-align:start}
+.slot .badge{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font:800 12px Rubik;background:#0d0b16d9;color:#fff;padding:0 6px}
+.slot.done .badge{background:var(--G);color:#062b16}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:none}
+.sheet.open{display:block}
+.shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px max(3vw,16px);border-bottom:2px solid var(--line)}
+.shead .row1{display:flex;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
+.shead h3{font:800 clamp(20px,4.5vw,30px)/1.1 Rubik,sans-serif;margin:0;flex:1}
+.stripe{height:8px;border-radius:4px;margin:8px auto 0;max-width:1240px}
+.tabs{display:flex;gap:8px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none}
+.tab{flex:none;display:flex;gap:8px;align-items:center;border-radius:99px;font-size:14px;min-height:38px}
+.shape{width:16px;height:16px;flex:none;display:inline-block}
+.s0{background:var(--t0);transform:rotate(45deg) scale(.8);border-radius:3px}
+.s1{background:var(--t1);border-radius:50%}
+.s2{background:var(--t2);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.s3{background:var(--t3);border-radius:3px}
+.s4{background:var(--line);border-radius:50%}
+.sbody{max-width:1240px;margin:0 auto;padding:6px max(3vw,16px) 90px}
+.tier{margin-top:18px;scroll-margin-top:170px}
+.tier h4{display:flex;gap:10px;align-items:center;font:800 17px Rubik,sans-serif;margin:0 0 4px}
+.tier p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{position:relative;border-radius:12px;padding:0;overflow:hidden;background:var(--panel);text-align:start;border:3px solid var(--tc,var(--line));min-height:0}
+.tile img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--panel2)}
+.tile .shape{position:absolute;top:8px;left:8px;box-shadow:0 0 0 2px #0008}
+.tile.on{box-shadow:0 0 0 4px var(--G)}
+.tile.on::after{content:"Picked";position:absolute;top:6px;right:6px;background:var(--G);color:#062b16;font:800 12px Rubik;border-radius:99px;padding:2px 8px}
+.tile .meta{display:block;padding:6px 8px 8px;font-size:13px;line-height:1.35}
+.tile .meta b{font-weight:600}.tile .meta span{color:var(--mute)}
+.src{font:800 12px Rubik;border-radius:6px;padding:1px 6px;margin-inline-end:4px;color:#062b16;background:var(--G)}
+.src.scryfall{background:var(--C);color:#1d1a2b}
+.ub{position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
+.tile.on .ub{top:34px}
+.ubtxt{color:var(--red);font-weight:600}
+.zoom{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(980px,98vw);max-height:98vh;padding:12px}
+.zoom::backdrop{background:#07060ccc}
+.zoom .frame{overflow:auto;max-height:74vh;border-radius:12px;background:var(--panel2);margin:10px 0}
+.zoom img{display:block;width:100%;height:auto}
+.zoom img.actual{width:auto;max-width:none}
+.zt{display:flex;gap:10px;align-items:center;font:800 18px Rubik,sans-serif}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
+.go{background:var(--G);border-color:var(--G);color:#062b16}
+dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
+dialog.form::backdrop{background:#07060ccc}
+dialog.form label{display:block;margin:10px 0 4px;font-weight:600}
+dialog.form input,dialog.form textarea{width:100%;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+dialog.form textarea{height:38vh}
+@media(prefers-reduced-motion:no-preference){.slot,.tile{transition:transform .12s}.slot:active,.tile:active{transform:scale(.96)}}
+@media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ring{width:68px;height:68px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <div class="ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="arc" cx="18" cy="18" r="15.5" fill="none" stroke="url(#mana)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/><defs><linearGradient id="mana"><stop offset="0" stop-color="#f6dd8a"/><stop offset=".25" stop-color="#3c9dff"/><stop offset=".5" stop-color="#a66cf0"/><stop offset=".75" stop-color="#ff5a3c"/><stop offset="1" stop-color="#2fcf78"/></linearGradient></defs></svg><b id="count">0<small>of 0</small></b></div>
+    <div>
+      <h1>Proxy Art Picker <span class="orbs" aria-hidden="true"><i style="background:var(--W)"></i><i style="background:var(--U)"></i><i style="background:var(--B)"></i><i style="background:var(--R)"></i><i style="background:var(--G)"></i></span></h1>
+      <div class="chips" id="decks" aria-label="Decks"></div>
+      <div class="chips" id="filters" aria-label="Show"></div>
+    </div>
+  </div>
+</div>
+<main>
+  <p class="note" id="msg" aria-live="polite"></p>
+  <div class="bar" id="pbar" hidden><i id="pfill"></i></div>
+  <div class="tools" id="tools" hidden>
+    <button id="export">Export picks</button>
+    <button id="importBtn">Import picks</button>
+    <button id="refresh">Refresh from Scryfall</button>
+    <button id="del">Delete deck</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+  <div id="list"></div>
+</main>
+
+<section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
+  <div class="shead">
+    <div class="row1"><h3 id="stitle"></h3><button id="sclose">Done</button></div>
+    <div class="stripe" id="sstripe"></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="sbody" id="sbody"></div>
+</section>
+
+<dialog class="zoom" id="zoom" aria-labelledby="ztitle">
+  <div class="zt"><span id="zshape" class="shape"></span><span id="ztitle"></span></div>
+  <div class="frame"><img id="zimg" alt=""></div>
+  <p class="note" id="zfacts"></p>
+  <div class="acts"><button id="zsize">Actual pixels</button><button id="zprev">Previous</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
+</dialog>
+
+<dialog class="form" id="dlg">
+  <form id="form" method="dialog">
+    <strong style="font:800 20px Rubik,sans-serif">New deck</strong>
+    <p class="note">Paste the decklist from Moxfield, Archidekt, MTGO or Arena. The page finds every card, face, token and extra on Scryfall.</p>
+    <label for="dname">Deck name</label><input id="dname" required placeholder="dino" autocomplete="off">
+    <label for="dlist">Decklist</label><textarea id="dlist" required placeholder="1 Sol Ring&#10;1 Etali, Primal Conqueror"></textarea>
+    <div class="acts"><button type="button" id="cancel">Cancel</button><button class="go" id="save">Find the art</button></div>
+  </form>
+</dialog>
+
+<dialog class="form" id="ask">
+  <p id="askText"></p>
+  <div class="acts"><button id="askNo">Cancel</button><button class="go" id="askYes">Yes</button></div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const API = 'https://api.scryfall.com';
+const KEY = 'mtgpp:v1', SIZES = 'mtgpp:sizes:v1';
+const PAGE = 60;                       // tiles loaded at a time in the pick sheet
+const NAMES = { mtgpics: 'mtgpics', scryfall: 'Scryfall' };
+const TIERS = [
+  ['Ready', 'Card shape and 600+ DPI. No ChatGPT, no upscaling.'],
+  ['Upscale only', 'Card shape, under 600 DPI. chaiNNer brings it up.'],
+  ['ChatGPT extends', '600+ DPI, wrong shape. ChatGPT paints it to 5:7.'],
+  ['ChatGPT and upscale', 'Wrong shape and under 600 DPI.'],
+  ['Loading', 'Measuring these images.']];
+
+// ---------- storage ----------
+let store = { decks: {} }, sizes = {};
+try { store = JSON.parse(localStorage.getItem(KEY)) || store; } catch {}
+try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; } catch {}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
+  catch { msg('This browser is out of storage space. Export your picks now, then delete a deck you have finished.', true); return false; }
+}
+let sizeTimer = null;
+function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
+
+let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
+const D = () => store.decks[deck];
+function msg(t, bad) { const m = $('msg'); m.textContent = t || ''; m.className = bad ? 'warn' : 'note'; }
+function progress(done, total) { $('pbar').hidden = !total; $('pfill').style.width = total ? `${100 * done / total}%` : '0'; }
+
+// ---------- decklist ----------
+const LINE = /^\s*(?:(?:SB:\s*)?(\d+)\s*x?\s+)?([^(#\[]+?)\s*(?:\([^)]*\).*)?$/i;
+const SECTION = /^\s*(?:\/\/|#|sideboard\b|deck\b|commander\b|companion\b|maybeboard\b|about\b|name\b)/i;
+function parseList(text) {
+  const out = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(/\s+\*[A-Z]+\*\s*$/, '');   // Moxfield foil and etched marks
+    if (!line || SECTION.test(line)) continue;
+    const m = LINE.exec(line); if (!m) continue;
+    const name = m[2].trim().replace(/,$/, '').split('//')[0].trim();
+    if (!name) continue;
+    const k = name.toLowerCase();
+    const prev = out.get(k);
+    out.set(k, { name, qty: (prev ? prev.qty : 0) + Number(m[1] || 1) });
+  }
+  return [...out.values()];
+}
+
+// ---------- Scryfall ----------
+let last = 0;
+async function sf(url, opts) {
+  const wait = last + 110 - Date.now(); if (wait > 0) await sleep(wait);   // Scryfall asks for 50 to 100 ms between calls
+  last = Date.now();
+  for (let tries = 0; ; tries++) {
+    const r = await fetch(url, { headers: { Accept: 'application/json', ...(opts && opts.body ? { 'Content-Type': 'application/json' } : {}) }, ...opts });
+    if (r.status === 429 && tries < 4) { await sleep(1000 * (tries + 1)); continue; }
+    if (r.status === 404) return { object: 'error', code: 'not_found', data: [] };
+    if (!r.ok) throw new Error(`Scryfall answered ${r.status}`);
+    return r.json();
+  }
+}
+async function searchAll(q, unique) {
+  let url = `${API}/cards/search?${new URLSearchParams({ q, unique, include_extras: 'true', order: 'released' })}`, all = [];
+  for (let n = 0; url && n < 60; n++) { const b = await sf(url); all = all.concat(b.data || []); url = b.has_more ? b.next_page : null; }
+  return all;
+}
+async function collection(ids) {
+  const found = [], missing = [];
+  for (let i = 0; i < ids.length; i += 75) {
+    const b = await sf(`${API}/cards/collection`, { method: 'POST', body: JSON.stringify({ identifiers: ids.slice(i, i + 75) }) });
+    found.push(...(b.data || [])); missing.push(...(b.not_found || []));
+  }
+  return { found, missing };
+}
+const orGroup = (ids, n) => { const g = []; for (let i = 0; i < ids.length; i += n) g.push('(' + ids.slice(i, i + n).map(x => `oracleid:${x}`).join(' or ') + ')'); return g; };
+
+function optionOf(card, faceIndex) {
+  const face = faceIndex == null ? card : card.card_faces[faceIndex];
+  const uris = faceIndex == null ? (card.image_uris || (card.card_faces && card.card_faces[0].image_uris)) : face.image_uris;
+  if (!uris || !uris.art_crop) return null;
+  // Kept small: a phone's storage holds every deck. The art_crop URL is rebuilt from id and face.
+  return { k: `${card.set}/${card.collector_number}${faceIndex ? '/' + faceIndex : ''}`, set: card.set.toUpperCase(), num: card.collector_number,
+    artist: face.artist || card.artist || 'unknown', ill: face.illustration_id || card.illustration_id || null, id: card.id,
+    back: faceIndex === 1, rel: card.released_at || '',
+    tall: Boolean(card.full_art || card.border_color === 'borderless' || (card.frame_effects || []).includes('extendedart')) };
+}
+const splitFaces = c => !c.image_uris && (c.card_faces || []).length > 1 && c.card_faces.every(f => f.image_uris);
+function colorsOf(c) { return c.color_identity && c.color_identity.length ? c.color_identity : c.colors || (c.card_faces && c.card_faces[0].colors) || []; }
+
+async function buildDeck(name, text, keepPicks) {
+  const wanted = parseList(text);
+  if (!wanted.length) throw new Error('No card names found in that list.');
+  msg(`Looking up ${wanted.length} cards on Scryfall`); progress(0, 1);
+  const { found, missing } = await collection(wanted.map(w => ({ name: w.name })));
+  const qty = new Map(wanted.map(w => [w.name.toLowerCase(), w.qty]));
+  const qtyOf = c => qty.get(c.name.toLowerCase()) || qty.get(c.name.split(' // ')[0].toLowerCase()) || 1;
+  const roots = [];   // {card, kind, made_by, qty}
+  for (const c of found) roots.push({ card: c, kind: 'card', qty: qtyOf(c) });
+  const notFound = [];
+  for (const m of missing) {                                     // tokens, emblems, The Monarch, typed in the list
+    const hits = await searchAll(`!"${m.name}"`, 'art');
+    if (hits.length) roots.push({ card: hits[0], kind: 'token', qty: qty.get(m.name.toLowerCase()) || 1, list: true });
+    else notFound.push(m.name);
+  }
+  // Tokens, emblems, dungeons, monarch and meld results the deck's cards make.
+  const partIds = new Map();
+  for (const r of roots) for (const p of r.card.all_parts || []) {
+    if (p.id === r.card.id) continue;
+    const t = p.type_line || '';
+    const want = p.component === 'token' || p.component === 'meld_result' || /Emblem/.test(t) ||
+      (p.component === 'combo_piece' && /^(Card|Dungeon)\b/.test(t));
+    if (!want) continue;
+    if (!partIds.has(p.id)) partIds.set(p.id, new Set());
+    partIds.get(p.id).add(r.card.name);
+  }
+  const parts = (await collection([...partIds.keys()].map(id => ({ id })))).found;
+  const tokKeys = new Map();
+  for (const t of parts) {
+    const pt = t.power != null ? `${t.power}/${t.toughness}` : '';
+    const key = `${t.name}|${t.type_line}|${pt}`;
+    const makers = partIds.get(t.id);
+    if (tokKeys.has(key)) { makers.forEach(x => tokKeys.get(key).made_by.add(x)); continue; }
+    if (roots.some(r => r.card.oracle_id && r.card.oracle_id === t.oracle_id)) continue;
+    tokKeys.set(key, { card: t, made_by: new Set(makers), pt });
+  }
+  for (const v of tokKeys.values()) roots.push({ card: v.card, kind: v.card.layout === 'meld' ? 'card' : 'token', made_by: [...v.made_by].sort(), pt: v.pt, qty: 1 });
+
+  // Every distinct artwork, many cards to a query.
+  const oracles = [...new Set(roots.map(r => r.card.oracle_id).filter(Boolean))];
+  const groups = orGroup(oracles, 12);
+  const prints = new Map(), licensed = new Set();
+  let done = 0;
+  for (const g of groups) {
+    for (const p of await searchAll(g, 'art')) { if (!prints.has(p.oracle_id)) prints.set(p.oracle_id, []); prints.get(p.oracle_id).push(p); }
+    progress(++done, groups.length * 2); msg(`Finding every artwork (${done} of ${groups.length * 2})`);
+  }
+  for (const g of groups) {   // licensed crossovers: Doctor Who, Final Fantasy, Marvel...
+    for (const p of await searchAll(g + ' is:universesbeyond', 'prints'))
+      for (const f of [p, ...(p.card_faces || [])]) if (f.illustration_id) licensed.add(f.illustration_id);
+    progress(++done, groups.length * 2); msg(`Checking licensed printings (${done} of ${groups.length * 2})`);
+  }
+
+  const entries = [], seen = new Set();
+  for (const r of roots) {
+    const c = r.card, variants = (c.oracle_id && prints.get(c.oracle_id)) || [c];
+    const faces = splitFaces(c) ? c.card_faces.map((f, i) => [f.name, i, f.type_line]) : [[r.pt ? `${c.name} ${r.pt}` : c.name, null, c.type_line]];
+    for (const [nm, fi] of faces) {
+      const slug = slugify((r.kind === 'token' ? 'token ' : '') + nm + (r.kind === 'token' ? ' ' + (c.type_line || '') : ''));
+      if (seen.has(slug)) continue; seen.add(slug);
+      const opts = [], ills = new Set();
+      for (const v of variants) {
+        const o = optionOf(v, fi == null ? null : (splitFaces(v) ? fi : null)); if (!o) continue;
+        const id = o.ill || o.k; if (ills.has(id)) continue; ills.add(id);
+        o.ub = Boolean(o.ill && licensed.has(o.ill));
+        opts.push(o);
+      }
+      opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
+      opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
+      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts });
+    }
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  const old = store.decks[name];
+  store.decks[name] = { list: text, built: new Date().toLocaleString(), entries, notFound, picks: keepPicks && old ? old.picks : {} };
+  // Drop picks whose art is gone after a refresh.
+  for (const [s, p] of Object.entries(store.decks[name].picks)) { const e = entries.find(x => x.slug === s); if (!e || !e.opts.some(o => o.k === p.k)) delete store.decks[name].picks[s]; }
+  persist();
+  progress(0, 0);
+  msg(notFound.length ? `Not found on Scryfall: ${notFound.join(', ')}. Check the spelling.` : '', notFound.length > 0);
+}
+
+// ---------- images: mtgpics first, Scryfall only as the fallback ----------
+const pad3 = n => /^\d+$/.test(n) ? n.padStart(3, '0') : n;
+const mtgpicsUrl = o => `https://www.mtgpics.com/pics/art/${o.set.toLowerCase()}/${pad3(o.num)}.jpg`;
+const cropUrl = o => `https://cards.scryfall.io/art_crop/${o.back ? 'back' : 'front'}/${o.id[0]}/${o.id[1]}/${o.id}.jpg`;
+const inflight = new Set();
+function info(o) { return sizes[o.k]; }   // {src, url, w, h} once measured
+const fits = s => s.w / s.h >= 0.66 && s.w / s.h <= 0.75;   // same rule as proxy.py
+function tier(o) { const s = info(o); if (!s) return 4; const dpi = s.w / 2.5; return fits(s) ? (dpi >= 600 ? 0 : 1) : (dpi >= 600 ? 2 : 3); }
+function measure(o, img, onDone) {
+  const s = info(o);
+  const tryUrl = (src, url) => {
+    img.onload = () => { sizes[o.k] = { src, url, w: img.naturalWidth, h: img.naturalHeight }; persistSizes(); onDone(); };
+    img.onerror = () => { if (src === 'mtgpics') tryUrl('scryfall', cropUrl(o)); else { sizes[o.k] = { src: 'none', url: '', w: 0, h: 1 }; onDone(); } };
+    img.src = url;
+  };
+  tryUrl('mtgpics', mtgpicsUrl(o));
+}
+// One measuring load per image; tiles redraw when it lands.
+function measureOnce(o) {
+  if (info(o) || inflight.has(o.k)) return;
+  inflight.add(o.k);
+  measure(o, new Image(), () => { inflight.delete(o.k); rerender(); });
+}
+
+// ---------- views ----------
+function shapeEl(t) { const s = el('span', 'shape s' + t); s.setAttribute('aria-hidden', 'true'); return s; }
+function manaFill(colors) {
+  const c = (colors && colors.length ? colors : ['C']).map(x => `var(--${'WUBRG'.includes(x) ? x : 'C'})`);
+  return c.length === 1 ? c[0] : `linear-gradient(135deg, ${c.join(', ')})`;
+}
+function renderChips() {
+  const box = $('decks'); box.replaceChildren();
+  for (const name of Object.keys(store.decks)) {
+    const d = store.decks[name];
+    const b = el('button', 'chip' + (name === deck ? ' on' : ''), `${name} (${Object.keys(d.picks).length}/${d.entries.length})`);
+    b.onclick = () => openDeck(name); box.append(b);
+  }
+  const add = el('button', 'chip add', '+ New deck'); add.onclick = () => $('dlg').showModal(); box.append(add);
+  const f = $('filters'); f.replaceChildren();
+  if (!deck) return;
+  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked']]) {
+    const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
+    b.onclick = () => { filter = k; renderChips(); renderWall(); }; f.append(b);
+  }
+}
+function openDeck(name) {
+  deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
+  $('tools').hidden = false; renderChips(); renderWall();
+  const d = D(); if (d.notFound && d.notFound.length) msg(`Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.`, true); else msg('');
+}
+function ring() {
+  const d = D(), done = d ? Object.keys(d.picks).length : 0, n = d ? d.entries.length : 0;
+  $('arc').setAttribute('stroke-dasharray', `${n ? 100 * done / n : 0} 100`);
+  $('count').replaceChildren(document.createTextNode(String(done)), el('small', '', `of ${n}`));
+}
+function renderWall() {
+  ring();
+  const list = $('list'); list.replaceChildren();
+  const d = D();
+  if (!d) { list.append(el('p', 'note', 'Press "+ New deck" and paste a decklist to start.')); return; }
+  const show = e => filter === 'all' || (filter === 'done') === Boolean(d.picks[e.slug]);
+  for (const [title, group] of [['Cards', d.entries.filter(e => e.kind === 'card')], ['Tokens and extras', d.entries.filter(e => e.kind !== 'card')]]) {
+    const vis = group.filter(show); if (!vis.length) continue;
+    const h = el('h2', '', title); h.append(el('span', '', `${group.filter(e => d.picks[e.slug]).length} of ${group.length} picked`));
+    const wall = el('div', 'wall');
+    for (const e of vis) wall.append(slot(e));
+    list.append(h, wall);
+  }
+}
+function slot(e) {
+  const p = D().picks[e.slug];
+  const b = el('button', 'slot' + (p ? ' done' : ''));
+  b.setAttribute('aria-label', `${e.name}${p ? ', picked' : `, ${e.opts.length} arts`}`);
+  const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
+  if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
+  b.append(el('span', 'badge', p ? 'OK' : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  b.onclick = () => openSheet(e);
+  return b;
+}
+
+function openSheet(e) {
+  cur = e; shown = PAGE;
+  $('stitle').textContent = e.name;
+  $('sstripe').style.background = manaFill(e.colors);
+  $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
+  renderSheet(); $('sheet').scrollTop = 0;
+}
+let sheetTimer = null;
+const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
+function renderSheet(keepScroll) {
+  const e = cur, d = D(), body = $('sbody'), tabs = $('tabs'), y = $('sheet').scrollTop;
+  const opts = e.opts.slice(0, shown);
+  view = opts.map(o => o).sort((a, b) => tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
+  body.replaceChildren(); tabs.replaceChildren();
+  const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', `${e.opts.length} arts`].filter(Boolean).join(' | ');
+  body.append(el('p', 'note', sub));
+  if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
+  [0, 1, 2, 3, 4].forEach(t => {
+    const inT = view.map((o, n) => [o, n]).filter(([o]) => tier(o) === t && (info(o) || {}).src !== 'none');
+    if (t < 4) { const tab = el('button', 'tab'); tab.append(shapeEl(t), document.createTextNode(`${TIERS[t][0]} ${inT.length}`)); tab.disabled = !inT.length; tab.onclick = () => $('tier' + t).scrollIntoView({ behavior: 'smooth' }); tabs.append(tab); }
+    if (!inT.length) return;
+    const sec = el('section', 'tier'); sec.id = 'tier' + t;
+    const h = el('h4'); h.append(shapeEl(t), document.createTextNode(TIERS[t][0]));
+    const g = el('div', 'grid');
+    for (const [o, n] of inT) g.append(tile(o, n, t, d.picks[e.slug]));
+    sec.append(h, el('p', '', TIERS[t][1]), g); body.append(sec);
+  });
+  if (e.opts.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, e.opts.length - shown)} more of ${e.opts.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
+  if (keepScroll) $('sheet').scrollTop = y;
+}
+function tile(o, n, t, pick) {
+  const s = info(o);
+  const b = el('button', 'tile' + (pick && pick.k === o.k ? ' on' : ''));
+  b.style.setProperty('--tc', `var(--t${t})`);
+  b.setAttribute('aria-label', `Zoom ${o.set} ${o.num}${o.ub ? ', licensed crossover' : ''}`);
+  const i = el('img'); i.alt = ''; i.decoding = 'async';
+  if (s) { if (s.src !== 'none') i.src = s.url; } else measureOnce(o);
+  const m = el('span', 'meta');
+  m.append(el('span', 'src ' + (s ? s.src : 'scryfall'), s ? NAMES[s.src] || 'none' : '...'), el('b', '', `${o.set} ${o.num}`), el('br'),
+    el('span', '', s && s.w ? `${s.w}x${s.h} | ${Math.round(s.w / 2.5)} DPI | ${fits(s) ? 'card shape' : s.w > s.h ? 'landscape' : 'portrait'}` : 'measuring'));
+  b.append(i, shapeEl(t), m);
+  if (o.ub) { const u = el('span', 'ub'); u.title = 'Licensed crossover, not lore friendly'; b.append(u); }
+  b.onclick = () => zoom(n);
+  return b;
+}
+function closeSheet() { $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
+
+function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Actual pixels'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
+function showZoom() {
+  const o = view[zn], s = info(o) || {}, t = tier(o);
+  $('zimg').src = s.url || ''; $('zimg').alt = `${cur.name}, ${o.set} ${o.num}`;
+  $('zshape').className = 'shape s' + t;
+  $('ztitle').textContent = `${TIERS[t][0]}: ${NAMES[s.src] || ''} ${o.set} ${o.num}`;
+  const f = $('zfacts'); f.replaceChildren();
+  if (o.ub) f.append(el('span', 'ubtxt', 'Licensed crossover, not lore friendly | '));
+  f.append(document.createTextNode(`${s.w ? `${s.w}x${s.h} px, ${Math.round(s.w / 2.5)} DPI on a 2.5 in card, ratio ${(s.w / s.h).toFixed(2)}` : 'not measured yet'} | ${o.artist}${o.tall ? ', full-art printing' : ''} | ${zn + 1} of ${view.length}`));
+  $('zpick').textContent = (D().picks[cur.slug] || {}).k === o.k ? 'Remove pick' : 'Pick this';
+}
+function step(dlt) { zn = (zn + dlt + view.length) % view.length; showZoom(); }
+
+function pick(o) {
+  const d = D(), s = info(o);
+  if ($('zoom').open) $('zoom').close();
+  if (!s || !s.url) { msg('That image has not loaded yet. Try again in a moment.', true); return; }
+  if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; persist(); renderSheet(true); return; }
+  d.picks[cur.slug] = { k: o.k, set: o.set, num: o.num, artist: o.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: o.ub };
+  persist();
+  const next = d.entries.find(e => !d.picks[e.slug] && e.slug !== cur.slug);
+  if (next) openSheet(next); else closeSheet();
+}
+
+// ---------- export and import ----------
+function exportData() {
+  const d = D();
+  return { schema: 'mtg-proxy-picks/v1', deck, exported: new Date().toLocaleString(),
+    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null })) };
+}
+async function doExport() {
+  const d = D(); const open = d.entries.filter(e => !d.picks[e.slug]).length;
+  const text = JSON.stringify(exportData(), null, 1);
+  const file = new File([text], `${deck}-picks.json`, { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} picks` }); msg(open ? `Shared. ${open} cards still have no pick.` : 'Shared.'); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+  const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  msg(open ? `Saved ${file.name}. ${open} cards still have no pick.` : `Saved ${file.name}.`);
+}
+async function doImport(file) {
+  let data; try { data = JSON.parse(await file.text()); } catch { msg('That file is not a picks file.', true); return; }
+  if (!data || data.schema !== 'mtg-proxy-picks/v1' || !Array.isArray(data.cards)) { msg('That file is not a picks file.', true); return; }
+  const d = store.decks[data.deck];
+  if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
+  let n = 0; for (const c of data.cards) if (c.pick && d.entries.some(e => e.slug === c.slug)) { d.picks[c.slug] = c.pick; n++; }
+  persist(); openDeck(data.deck); msg(`Imported ${n} picks.`);
+}
+
+// ---------- confirm dialog ----------
+function ask(text) { return new Promise(res => { $('askText').textContent = text; $('askYes').onclick = () => { $('ask').close(); res(true); }; $('askNo').onclick = () => { $('ask').close(); res(false); }; $('ask').showModal(); }); }
+
+// ---------- events ----------
+$('sclose').onclick = closeSheet;
+$('zprev').onclick = () => step(-1);
+$('znext').onclick = () => step(1);
+$('zclose').onclick = () => $('zoom').close();
+$('zpick').onclick = () => pick(view[zn]);
+$('zsize').onclick = () => { const a = $('zimg').classList.toggle('actual'); $('zsize').textContent = a ? 'Fit to screen' : 'Actual pixels'; };
+$('zoom').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open') && !$('zoom').open) closeSheet(); });
+$('cancel').onclick = () => $('dlg').close();
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  const name = slugify($('dname').value), text = $('dlist').value.trim();
+  if (!name || !text) return;
+  if (store.decks[name] && !(await ask(`A deck named "${name}" exists. Replace its list and keep the picks that still match?`))) return;
+  $('dlg').close(); $('save').disabled = true;
+  try { await buildDeck(name, text, true); $('form').reset(); openDeck(name); }
+  catch (err) { msg(`The lookup stopped: ${err.message}. Check the connection and try again.`, true); progress(0, 0); }
+  finally { $('save').disabled = false; }
+};
+$('export').onclick = doExport;
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value = ''; };
+$('refresh').onclick = async () => {
+  $('refresh').disabled = true;
+  try { await buildDeck(deck, D().list, true); openDeck(deck); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
+  finally { $('refresh').disabled = false; }
+};
+$('del').onclick = async () => {
+  if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
+  delete store.decks[deck]; persist(); deck = Object.keys(store.decks)[0] || null;
+  if (deck) openDeck(deck); else { $('tools').hidden = true; renderChips(); renderWall(); }
+};
+
+let saved = null; try { saved = localStorage.getItem('mtgpp:deck'); } catch {}
+const first = store.decks[saved] ? saved : Object.keys(store.decks)[0];
+if (first) openDeck(first); else { renderChips(); renderWall(); }
+}
+</script>
+</body>
+</html>
