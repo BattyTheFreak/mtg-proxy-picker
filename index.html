@@ -187,12 +187,16 @@ function progress(done, total) { $('pbar').hidden = !total; $('pfill').style.wid
 
 // ---------- decklist ----------
 const LINE = /^\s*(?:(?:SB:\s*)?(\d+)\s*x?\s+)?([^(#\[]+?)\s*(?:\([^)]*\).*)?$/i;
-const SECTION = /^\s*(?:\/\/|#|sideboard\b|deck\b|commander\b|companion\b|maybeboard\b|about\b|name\b)/i;
+const SECTION = /^\s*(?:\/\/|#|sideboard\b|deck\b|commander\b|companion\b|maybeboard\b|considering\b|about\b|name\b)/i;
+const SKIPPED = /^\s*(?:\/\/\s*)?(?:sideboard|maybeboard|considering)\b/i;   // these sections are not in the deck
 function parseList(text) {
   const out = new Map();
+  let skip = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim().replace(/\s+\*[A-Z]+\*\s*$/, '');   // Moxfield foil and etched marks
-    if (!line || SECTION.test(line)) continue;
+    if (/^SB:/i.test(line)) continue;                             // MTGO sideboard line
+    if (line && SECTION.test(line)) { skip = SKIPPED.test(line); continue; }
+    if (!line || skip) continue;
     const m = LINE.exec(line); if (!m) continue;
     const name = m[2].trim().replace(/,$/, '').split('//')[0].trim();
     if (!name) continue;
@@ -261,11 +265,15 @@ async function buildDeck(name, text, keepPicks) {
   }
   // Tokens, emblems, dungeons, monarch and meld results the deck's cards make.
   const partIds = new Map();
+  const inDeck = new Set(roots.map(r => r.card.name.toLowerCase()));
   for (const r of roots) for (const p of r.card.all_parts || []) {
     if (p.id === r.card.id) continue;
     const t = p.type_line || '';
-    const want = p.component === 'token' || p.component === 'meld_result' || /Emblem/.test(t) ||
-      (p.component === 'combo_piece' && /^(Card|Dungeon)\b/.test(t));
+    // A meld result only when every meld half is in the deck.
+    const meld = p.component === 'meld_result' &&
+      r.card.all_parts.filter(q => q.component === 'meld_part').every(q => inDeck.has(q.name.toLowerCase()));
+    const want = p.component === 'token' || meld || /Emblem/.test(t) ||
+      (p.component === 'combo_piece' && /^(Card|Dungeon)\b/.test(t) && !/Checklist$/.test(p.name));
     if (!want) continue;
     if (!partIds.has(p.id)) partIds.set(p.id, new Set());
     partIds.get(p.id).add(r.card.name);
@@ -273,7 +281,7 @@ async function buildDeck(name, text, keepPicks) {
   const parts = (await collection([...partIds.keys()].map(id => ({ id })))).found;
   const tokKeys = new Map();
   for (const t of parts) {
-    const pt = t.power != null ? `${t.power}/${t.toughness}` : '';
+    const pt = /token/.test(t.layout || '') && t.power != null ? `${t.power}/${t.toughness}` : '';
     const key = `${t.name}|${t.type_line}|${pt}`;
     const makers = partIds.get(t.id);
     if (tokKeys.has(key)) { makers.forEach(x => tokKeys.get(key).made_by.add(x)); continue; }
