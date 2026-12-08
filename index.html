@@ -50,6 +50,12 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot .plate{position:absolute;left:6px;right:6px;bottom:6px;background:#0d0b16d9;color:#fff;border-radius:8px;padding:4px 6px;font:600 12px/1.25 Inter;text-align:start}
 .slot .badge{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font:800 12px Rubik;background:#0d0b16d9;color:#fff;padding:0 6px}
 .slot.done .badge{background:var(--G);color:#062b16}
+.slot.done.gpt .badge{background:var(--t2)}.slot.done.upscale .badge{background:var(--t1);color:#fff}
+.slot.sel{box-shadow:0 0 0 4px var(--t0)}.slot.sel .badge{background:var(--t0);color:#1d1a2b}
+.slot.mute{opacity:.45}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px max(3vw,16px) max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+.selbar[hidden]{display:none}
+.selbar b{flex:1 1 100%;text-align:center;font-size:14px}
 .jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .job{background:var(--panel);border:3px solid var(--t2);border-radius:14px;padding:10px;display:grid;gap:8px}
 .job.fin{border-color:var(--G)}
@@ -141,6 +147,7 @@ dialog.form textarea{height:38vh}
   </div>
   <div id="list"></div>
 </main>
+<div class="selbar" id="selbar" hidden><b id="selcount"></b><button id="selall">Select all shown</button><button id="selclear">Clear</button><button class="go" id="selgo">Download</button></div>
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
@@ -202,6 +209,7 @@ let sizeTimer = null;
 function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
+let selecting = false, sel = new Set(), shownSlugs = [], mq = [];   // download selection; mq: mtgpics art left to open, one per tap
 const D = () => store.decks[deck];
 function msg(t, bad) { const m = $('msg'); m.textContent = t || ''; m.className = bad ? 'warn' : 'note'; }
 function progress(done, total) { $('pbar').hidden = !total; $('pfill').style.width = total ? `${100 * done / total}%` : '0'; }
@@ -402,9 +410,14 @@ function renderChips() {
   const add = el('button', 'chip add', '+ New deck'); add.onclick = () => $('dlg').showModal(); box.append(add);
   const f = $('filters'); f.replaceChildren();
   if (!deck) return;
-  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['work', 'Work']]) {
+  const d = D(), n = k => d.entries.filter(e => laneOfEntry(d, e) === k).length;
+  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['gpt', `ChatGPT ${n('gpt')}`], ['upscale', `Upscale ${n('upscale')}`], ['ready', `Ready ${n('ready')}`], ['work', 'Work']]) {
     const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
     b.onclick = () => { filter = k; renderChips(); renderWall(); }; f.append(b);
+  }
+  if (filter !== 'work') {
+    const s = el('button', 'chip add' + (selecting ? ' on' : ''), selecting ? 'Done selecting' : 'Select to download');
+    s.onclick = () => { selecting = !selecting; sel.clear(); mq = []; renderChips(); renderWall(); }; f.append(s);
   }
 }
 function openDeck(name) {
@@ -427,8 +440,10 @@ function renderWall() {
   const list = $('list'); list.replaceChildren();
   const d = D();
   if (!d) { list.append(el('p', 'note', 'Press "+ New deck" and paste a decklist to start.')); return; }
-  if (filter === 'work') { renderWork(); return; }
-  const show = e => filter === 'all' || (filter === 'done') === Boolean(d.picks[e.slug]);
+  if (filter === 'work') { selecting = false; renderSel(); renderWork(); return; }
+  const show = e => filter === 'all' || (filter === 'open' ? !d.picks[e.slug] : filter === 'done' ? Boolean(d.picks[e.slug]) : laneOfEntry(d, e) === filter);
+  shownSlugs = d.entries.filter(e => show(e) && d.picks[e.slug]).map(e => e.slug);
+  renderSel();
   for (const [title, group] of [['Cards', d.entries.filter(e => e.kind === 'card')], ['Tokens and extras', d.entries.filter(e => e.kind !== 'card')]]) {
     const vis = group.filter(show); if (!vis.length) continue;
     const h = el('h2', '', title); h.append(el('span', '', `${group.filter(e => d.picks[e.slug]).length} of ${group.length} picked`));
@@ -438,14 +453,20 @@ function renderWall() {
   }
 }
 function slot(e) {
-  const p = D().picks[e.slug];
-  const b = el('button', 'slot' + (p ? ' done' : ''));
-  b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? ', picked' : `, ${e.opts.length} arts`}`);
+  const d = D(), p = d.picks[e.slug], lane = laneOfEntry(d, e), on = sel.has(e.slug);
+  const b = el('button', 'slot' + (p ? ` done ${lane}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
+  b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? `, picked, ${LANES[lane]}` : `, ${e.opts.length} arts`}`);
+  if (selecting) b.setAttribute('aria-pressed', String(on));
   if (e.back_of) b.classList.add('back');
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
-  b.append(el('span', 'badge', p ? 'OK' : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
-  b.onclick = () => openSheet(e);
+  b.append(el('span', 'badge', on ? '✓' : p ? LANES[lane] : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  b.onclick = () => {
+    if (!selecting) { openSheet(e); return; }
+    if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
+    if (on) sel.delete(e.slug); else sel.add(e.slug);
+    mq = []; renderWall();
+  };
   return b;
 }
 
@@ -561,6 +582,9 @@ async function addFinished(slug, file) {
 
 // ---------- work view: what goes to ChatGPT, what the PC upscales ----------
 const laneOf = p => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= 1500 ? 'ready' : 'upscale';   // same rule as proxy.py
+// A finished ChatGPT image goes to upscaling, as in the Work view.
+const laneOfEntry = (d, e) => { const p = d.picks[e.slug]; return !p ? null : (d.done || {})[e.slug] ? 'upscale' : laneOf(p); };
+const LANES = { gpt: 'GPT', upscale: 'UP', ready: 'OK' };
 let addTarget = null;
 function renderWork() {
   const d = D(), list = $('list'), done = d.done || {};
@@ -639,6 +663,32 @@ async function saveArt(e, p, f) {
   msg('The art opened in a new tab. Long-press it and choose Download image.');
 }
 
+// ---------- download a selection ----------
+function renderSel() {
+  $('selbar').hidden = !selecting;
+  if (!selecting) return;
+  $('selcount').textContent = sel.size ? `${sel.size} selected` : 'Tap picked cards to select them.';
+  $('selgo').disabled = !sel.size && !mq.length;
+  $('selgo').textContent = mq.length ? `Open next mtgpics art (${mq.length} left)` : `Download ${sel.size || ''}`.trim();
+}
+async function downloadSelected() {
+  const d = D(), done = d.done || {};
+  if (mq.length) {   // one tab per tap: browsers block more than one pop-up per press
+    const { e, p } = mq.shift(); window.open(p.url, '_blank', 'noopener');
+    msg(`${e.name} opened in a new tab. Long-press it and choose Download image.${mq.length ? ` ${mq.length} left.` : ''}`);
+    if (!mq.length) sel.clear();
+    renderWall(); return;
+  }
+  const jobs = d.entries.filter(e => sel.has(e.slug) && d.picks[e.slug]);
+  const direct = jobs.filter(e => done[e.slug] || d.picks[e.slug].src === 'scryfall');
+  mq = jobs.filter(e => !direct.includes(e)).map(e => ({ e, p: d.picks[e.slug] }));
+  $('selgo').disabled = true;
+  for (const e of direct) { await saveArt(e, done[e.slug] ? null : d.picks[e.slug], done[e.slug]); await sleep(400); }
+  msg(`Saved ${direct.length} to Downloads.` + (mq.length ? ` ${mq.length} ${mq.length === 1 ? 'is' : 'are'} mtgpics art, which this page cannot save by itself: press "Open next mtgpics art" once for each, then long-press the image and choose Download image.` : ''));
+  if (!mq.length) sel.clear();
+  renderWall();
+}
+
 // ---------- send to PC: one zip with the picks and the finished images ----------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(u8) { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
@@ -708,6 +758,9 @@ function ask(text) { return new Promise(res => { $('askText').textContent = text
 
 // ---------- events ----------
 $('sclose').onclick = closeSheet;
+$('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
+$('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
+$('selgo').onclick = downloadSelected;
 $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
