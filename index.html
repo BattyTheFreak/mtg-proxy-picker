@@ -122,17 +122,10 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 @media(max-width:600px){.tl{padding:0 10px;font-size:14px}}
 .fr h4{font:800 20px Rubik,sans-serif;margin:0 0 4px}
 .fr .fwrap{display:flex;margin:8px 0;height:min(72vh,820px)}
-/* No drag on the art: a touch there scrolls the page. The joystick under it moves the box. */
+/* No drag on the art: a touch there scrolls or pinch-zooms the page. The nudge buttons under it move the box. */
 .fr .fstage{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;border-radius:12px;outline-offset:2px;
   background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2)}   /* checks: blank, ChatGPT paints it */
 .fpad{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 10px}
-.joy{position:relative;flex:none;width:136px;height:136px;border-radius:50%;background:radial-gradient(circle,var(--panel2) 0 58%,var(--panel) 59%);
-  border:2px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-.joy b{position:absolute;font-size:13px;line-height:1;color:var(--mute);pointer-events:none}
-.joy .u{top:7px;left:50%;transform:translateX(-50%)}.joy .d{bottom:7px;left:50%;transform:translateX(-50%)}
-.joy .l{left:8px;top:50%;transform:translateY(-50%)}.joy .r{right:8px;top:50%;transform:translateY(-50%)}
-.joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--G);opacity:.9;box-shadow:0 2px 8px #0008;pointer-events:none}
-.joy.locked{opacity:.4;cursor:not-allowed}
 .fzoom{display:flex;flex-direction:column;gap:8px}
 .fnudge{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:2px}
 .fnudge button{padding:0;min-height:0;font-size:15px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -218,11 +211,10 @@ dialog.form textarea{height:38vh}
     <h4 id="ftitle">Frame</h4>
     <p class="note" id="ffacts"></p>
     <div class="fwrap">
-      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the joystick below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
+      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the nudge buttons below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
     </div>
     <div class="fpad">
-      <div class="joy" id="fjoy" role="application" aria-label="Joystick: hold and push to move the box"><b class="u">▲</b><b class="d">▼</b><b class="l">◀</b><b class="r">▶</b><i id="fknob"></i></div>
-      <div class="fzoom"><button id="fbig" aria-label="Box bigger">+</button><button id="fsmall" aria-label="Box smaller">−</button></div>
+      <div class="fzoom"><button id="fin" aria-label="Zoom in: smaller box">+</button><button id="fout" aria-label="Zoom out: bigger box">−</button></div>
       <div class="fnudge" aria-label="Nudge the box"><button id="fnu" aria-label="Nudge up">▲</button><button id="fnl" aria-label="Nudge left">◀</button><button id="fnr" aria-label="Nudge right">▶</button><button id="fnd" aria-label="Nudge down">▼</button></div>
       <button class="fref" id="fcardbtn" aria-label="Enlarge the printed card"><img id="fcard" alt="The printed card"></button>
       <div class="fopts">
@@ -968,7 +960,6 @@ function frDraw() {
   $('fbox').classList.toggle('locked', fr.lock);
   const on = { l: Math.abs(fr.x) < 1, r: Math.abs(fr.x + fr.w - fr.iw) < 1, t: Math.abs(fr.y) < 1, b: Math.abs(fr.y + h - fr.ih) < 1 };   // edges on the art's edges; 1 art px covers the whole-pixel rounding of a saved frame
   for (const k in on) $('fbox').classList.toggle('on-' + k, on[k]);
-  $('fjoy').classList.toggle('locked', fr.lock);
   const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {
     const e = fr.e, tl = !!(d.textless || {})[e.slug];
@@ -1029,39 +1020,7 @@ function frameButton() {   // the header's jump to the frame panel: hidden until
 function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
 const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 {
-  // Joystick: hold the pad and push the knob; the box glides that way while it is held, faster the further the push
-  // (squared, so a small push is a fine nudge). On release the view refits, then snap runs if it is ticked.
-  const joy = $('fjoy'), knob = $('fknob'), JOY_MAX = 420;   // screen px per second at a full push
-  let stick = null;
-  const knobTo = (x, y) => { knob.style.transform = `translate(${x}px,${y}px)`; };
-  joy.onpointerdown = ev => {
-    if (!fr || fr.lock || stick) return;   // one finger drives it; a second touch would start a second glide
-    ev.preventDefault(); try { joy.setPointerCapture(ev.pointerId); } catch {}   // keeps the stick when the finger leaves the pad
-    const b = joy.getBoundingClientRect();
-    stick = { id: ev.pointerId, cx: b.left + b.width / 2, cy: b.top + b.height / 2, r: b.width / 2 - 20, vx: 0, vy: 0, t: performance.now(), moved: false };
-    joy.onpointermove(ev); requestAnimationFrame(glide);
-  };
-  joy.onpointermove = ev => {
-    if (!stick || ev.pointerId !== stick.id) return;
-    let dx = ev.clientX - stick.cx, dy = ev.clientY - stick.cy; const len = Math.hypot(dx, dy);
-    if (len > stick.r) { dx *= stick.r / len; dy *= stick.r / len; }
-    knobTo(dx, dy); const k = Math.hypot(dx, dy) / stick.r;
-    stick.vx = dx / stick.r * k; stick.vy = dy / stick.r * k;   // direction times push, so speed grows with the square
-  };
-  function glide() {
-    if (!stick || !fr) return;
-    const now = performance.now(), dt = Math.min(0.1, (now - stick.t) / 1000); stick.t = now;   // real time, so a slow phone moves the same speed
-    if (stick.vx || stick.vy) { fr.x += stick.vx * JOY_MAX * dt / fr.s; fr.y += stick.vy * JOY_MAX * dt / fr.s; stick.moved = true; frDraw(); }
-    requestAnimationFrame(glide);
-  }
-  joy.onpointerup = joy.onpointercancel = ev => {
-    if (!stick || ev.pointerId !== stick.id) return;
-    const moved = stick.moved; stick = null; knobTo(0, 0);
-    if (!fr || !moved) return;
-    if ($('fsnap').checked) frSnap();
-    frFit(); frSaveSoon();
-  };
-  // + and −: one tap is a 3% step for dialing in; holding repeats, and the repeat speeds up for big changes.
+  // + zooms in (the box gets 3% smaller, so less art shows), − zooms out; holding repeats, and the repeat speeds up.
   const hold = (btn, f) => {
     let t = null;
     const stop = () => { clearTimeout(t); t = null; };
@@ -1070,8 +1029,8 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
     btn.onclick = ev => { if (ev.detail === 0) f(); };   // keyboard Enter or Space
     btn.oncontextmenu = ev => ev.preventDefault();       // a long press on a phone opens no menu
   };
-  hold($('fbig'), () => frZoom(1.03));
-  hold($('fsmall'), () => frZoom(1 / 1.03));
+  hold($('fin'), () => frZoom(1 / 1.03));
+  hold($('fout'), () => frZoom(1.03));
   for (const [k, [, label]] of Object.entries(RATIOS)) { const o = el('option', '', label); o.value = k; $('fratio').append(o); }
   $('fratio').onchange = ev => { if (fr.lock) { ev.target.value = fr.r; return; } fr.r = ev.target.value; frDefault(); frFit(); frSave(); };
   $('fcardbtn').onclick = () => { $('cardzimg').src = $('fcard').src; $('cardz').showModal(); };
@@ -1102,8 +1061,8 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
     if (!fr || /SELECT|INPUT|BUTTON/.test(ev.target.tagName) && ev.key === 'Enter') return;
     const k = ev.key, step = (ev.shiftKey ? 60 : 8) / fr.s, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (mv) { ev.preventDefault(); if (fr.lock) return; fr.x += mv[0] * step; fr.y += mv[1] * step; if ($('fsnap').checked) frSnap(mv[0], mv[1]); frDraw(); frSaveSoon(); }
-    else if (k === '+' || k === '=') { ev.preventDefault(); frZoom(1.04); }
-    else if (k === '-' || k === '_') { ev.preventDefault(); frZoom(1 / 1.04); }
+    else if (k === '+' || k === '=') { ev.preventDefault(); frZoom(1 / 1.04); }
+    else if (k === '-' || k === '_') { ev.preventDefault(); frZoom(1.04); }
     else if (k === 'Enter') { ev.preventDefault(); $('fnext').click(); }
   });
   $('fover').onchange = frDraw;
