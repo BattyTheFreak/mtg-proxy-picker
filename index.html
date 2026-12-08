@@ -153,6 +153,14 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .fr #fimg{position:absolute;width:auto;height:auto;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
 #fbox{position:absolute;outline:3px solid #ff3b3b;box-shadow:0 0 0 9999px #0007;pointer-events:none}
 #fbox.locked{outline-color:var(--G)}
+/* Snap indicator: a box edge on the art's edge shows a thick green bar; both edges of a corner add a dot */
+#fbox .se,#fbox .sc{position:absolute;display:none;background:#2fff8a;box-shadow:0 0 6px #2fff8a;z-index:1}
+#fbox .se.l{left:-4px;top:0;bottom:0;width:5px}#fbox .se.r{right:-4px;top:0;bottom:0;width:5px}
+#fbox .se.t{top:-4px;left:0;right:0;height:5px}#fbox .se.b{bottom:-4px;left:0;right:0;height:5px}
+#fbox .sc{width:16px;height:16px;border-radius:50%;margin:-8px}
+#fbox .sc.ctl{left:0;top:0}#fbox .sc.ctr{right:0;top:0;margin:-8px -8px 0 0}#fbox .sc.cbl{left:0;bottom:0;margin:0 0 -8px -8px}#fbox .sc.cbr{right:0;bottom:0;margin:0 -8px -8px 0}
+#fbox.on-l .se.l,#fbox.on-r .se.r,#fbox.on-t .se.t,#fbox.on-b .se.b,
+#fbox.on-l.on-t .sc.ctl,#fbox.on-r.on-t .sc.ctr,#fbox.on-l.on-b .sc.cbl,#fbox.on-r.on-b .sc.cbr{display:block}
 /* The overlay is drawn on the whole Proxyshop canvas; the art (the box) fills only part of it, see FRAME below */
 #fov{position:absolute;left:-3.191%;top:-2.068%;width:106.383%;height:103.413%;overflow:visible}
 #fov .b{fill:#000;fill-opacity:.5;stroke:#fff;stroke-opacity:.85;stroke-width:6}
@@ -210,7 +218,7 @@ dialog.form textarea{height:38vh}
     <h4 id="ftitle">Frame</h4>
     <p class="note" id="ffacts"></p>
     <div class="fwrap">
-      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the joystick below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
+      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the joystick below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
     </div>
     <div class="fpad">
       <div class="joy" id="fjoy" role="application" aria-label="Joystick: hold and push to move the box"><b class="u">▲</b><b class="d">▼</b><b class="l">◀</b><b class="r">▶</b><i id="fknob"></i></div>
@@ -958,6 +966,8 @@ function frDraw() {
   Object.assign($('fimg').style, { left: px(fr.ox), top: px(fr.oy), width: px(fr.iw * fr.s), height: px(fr.ih * fr.s) });
   Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
   $('fbox').classList.toggle('locked', fr.lock);
+  const on = { l: Math.abs(fr.x) < 1, r: Math.abs(fr.x + fr.w - fr.iw) < 1, t: Math.abs(fr.y) < 1, b: Math.abs(fr.y + h - fr.ih) < 1 };   // edges on the art's edges; 1 art px covers the whole-pixel rounding of a saved frame
+  for (const k in on) $('fbox').classList.toggle('on-' + k, on[k]);
   $('fjoy').classList.toggle('locked', fr.lock);
   const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {
