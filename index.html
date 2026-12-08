@@ -30,6 +30,7 @@ button[disabled]{opacity:.4;cursor:default}
 h1{font:800 clamp(24px,5vw,40px)/1.05 Rubik,sans-serif;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .orbs{display:inline-flex}.orbs i{width:18px;height:18px;border-radius:50%;margin-inline-start:-5px;border:2px solid var(--bg)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
+#filters{flex-wrap:wrap}
 .chip{flex:none;border-radius:99px;min-height:38px;padding:0 14px;font-size:14px}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.add{border-style:dashed}
@@ -652,11 +653,11 @@ async function sendToPc() {
   }
   files.unshift({ name: 'picks.json', data: new TextEncoder().encode(JSON.stringify(data, null, 1)) });
   const file = new File([zip(files)], `${deck}-proxy.zip`, { type: 'application/zip' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} for the PC` }); msg(`Shared ${file.name}: ${files.length - 1} finished images.`); return; } }
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} for the PC` }); msg(`Shared ${file.name}: ${files.length - 1} finished image${files.length === 2 ? "" : "s"}.`); return; } }
   catch (err) { if (err && err.name === 'AbortError') { msg(''); return; } }
   const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  msg(`Saved ${file.name} to Downloads, with ${files.length - 1} finished images. Upload it to Google Drive, then drag it onto fetch-art.bat on the PC.`);
+  msg(`Saved ${file.name} to Downloads, with ${files.length - 1} finished image${files.length === 2 ? "" : "s"}. Upload it to Google Drive, then drag it onto fetch-art.bat on the PC.`);
 }
 
 // ---------- export and import ----------
