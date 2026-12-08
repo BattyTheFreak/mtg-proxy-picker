@@ -101,7 +101,7 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .zoom img.actual{width:auto;height:auto;max-width:none;object-fit:none;place-self:start}
 .zoom .zt,.zoom #zfacts,.zoom .acts{flex:none}
 .zoom #zfacts{margin:0;font-size:13px}
-.zoom .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
+.zoom .acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px}
 .zoom .acts button{padding:0 6px}
 .zoom #zpick{grid-column:1/-1;order:-1;min-height:56px;font-size:18px}
 @media(max-width:600px){.zoom{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}.zoom .zt{font-size:15px}}
@@ -155,7 +155,7 @@ dialog.form textarea{height:38vh}
   <div class="zt"><span id="zshape" class="shape"></span><span id="ztitle"></span></div>
   <div class="frame"><img id="zimg" alt=""></div>
   <p class="note" id="zfacts"></p>
-  <div class="acts"><button id="zsize">Actual pixels</button><button id="zprev">Previous</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
+  <div class="acts"><button id="zsize">Full size</button><button id="zsave">Download</button><button id="zprev">Prev</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
 </dialog>
 
 <dialog class="form" id="dlg">
@@ -500,7 +500,7 @@ function closeSheet() { if (history.state && history.state.sheet) history.back()
 window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
 function hideSheet() { $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
 
-function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Actual pixels'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
+function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
   const o = view[zn], s = info(o) || {}, t = tier(o);
   $('zimg').src = s.url || ''; $('zimg').alt = `${cur.name}, ${o.set} ${o.num}`;
@@ -585,7 +585,7 @@ function renderWork() {
     const wall = el('div', 'wall');
     for (const e of group) {
       const p = d.picks[e.slug], f = done[e.slug];
-      const b = el('div', 'slot' + (e.back_of ? ' back' : ''));
+      const b = el("button", "slot" + (e.back_of ? " back" : "")); b.setAttribute("aria-label", `Download ${e.name}`); b.onclick = () => saveArt(e, f ? null : p, f);
       const i = el('img'); i.loading = 'lazy'; i.alt = ''; b.append(i);
       if (f) finishedSrc(e.slug, i); else i.src = p.url;
       const sz = f ? `${f.w}x${f.h}, ChatGPT` : `${p.w}x${p.h}`;
@@ -619,15 +619,20 @@ function job(e) {
   box.append(pair, t, acts);
   return box;
 }
-async function saveArt(e, p) {
-  const name = `${slugify(e.name)}.jpg`;
-  if (p.src === 'scryfall') {   // Scryfall allows the page to read the bytes, so it saves with the card's name
-    try {
-      const blob = await (await fetch(p.url)).blob(), file = new File([blob], name, { type: blob.type || 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-      const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
-    } catch (err) { if (err && err.name === 'AbortError') return; }
+// Every route saves the source file's own bytes: nothing is redrawn or re-encoded.
+function downloadBlob(blob, name) {
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  msg(`Saved ${name} to Downloads, at full quality.`);
+}
+async function saveArt(e, p, f) {
+  if (f) {   // a finished ChatGPT image kept on this phone
+    const blob = await idbDo('readonly', s => s.get(fkey(e.slug))).catch(() => null);
+    if (blob) downloadBlob(blob, `${slugify(e.name)}-finished${EXTS[f.type] || '.png'}`); else msg('That finished image is gone from this phone.', true);
+    return;
+  }
+  if (p.src === 'scryfall') {   // Scryfall lets the page read the bytes, so it saves straight to Downloads with the card's name
+    try { const r = await fetch(p.url); if (r.ok) { downloadBlob(await r.blob(), `${slugify(e.name)}.jpg`); return; } } catch {}
   }
   // mtgpics does not let other sites read its files: open the full image, where a long press saves it.
   window.open(p.url, '_blank', 'noopener');
@@ -707,7 +712,8 @@ $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
 $('zpick').onclick = () => pick(view[zn]);
-$('zsize').onclick = () => { const a = $('zimg').classList.toggle('actual'); $('zsize').textContent = a ? 'Fit to screen' : 'Actual pixels'; };
+$('zsize').onclick = () => { const a = $('zimg').classList.toggle('actual'); $('zsize').textContent = a ? 'Fit' : 'Full size'; };
+$('zsave').onclick = () => { const s = info(view[zn]) || {}; if (s.url) saveArt(cur, { src: s.src, url: s.url }); };
 $('zoom').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open') && !$('zoom').open) closeSheet(); });
 $('cancel').onclick = () => $('dlg').close();
