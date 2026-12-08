@@ -69,6 +69,7 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .sheet.open{display:block}
 .shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px max(3vw,16px);border-bottom:2px solid var(--line)}
 .shead .row1{display:flex;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
+.shead .tl{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.shead .tl input{width:20px;height:20px}
 .shead h3{font:800 clamp(20px,4.5vw,30px)/1.1 Rubik,sans-serif;margin:0;flex:1}
 .stripe{height:8px;border-radius:4px;margin:8px auto 0;max-width:1240px}
 .tabs{display:flex;gap:8px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none}
@@ -151,7 +152,7 @@ dialog.form textarea{height:38vh}
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><h3 id="stitle"></h3><button id="sclose">Done</button></div>
+    <div class="row1"><h3 id="stitle"></h3><label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label><label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label><button id="sclose">Done</button></div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
@@ -172,6 +173,15 @@ dialog.form textarea{height:38vh}
     <label for="dname">Deck name</label><input id="dname" required placeholder="dino" autocomplete="off">
     <label for="dlist">Decklist</label><textarea id="dlist" required placeholder="1 Sol Ring&#10;1 Etali, Primal Conqueror"></textarea>
     <div class="acts"><button type="button" id="cancel">Cancel</button><button class="go" id="save">Find the art</button></div>
+  </form>
+</dialog>
+
+<dialog class="form" id="syncDlg">
+  <form id="syncForm" method="dialog">
+    <strong style="font:800 20px Rubik,sans-serif">Sync devices</strong>
+    <p class="note">Decks, picks and ticks save to a secret GitHub gist, so every device with the token sees the same decks. Make the token on github.com under Settings, Developer settings, Personal access tokens, Tokens (classic): tick only "gist". Paste it here once on each device. Finished ChatGPT images stay on the device that added them.</p>
+    <label for="syncTok">GitHub token</label><input id="syncTok" type="password" autocomplete="off">
+    <div class="acts"><button type="button" id="syncOff">Turn sync off</button><button type="button" id="syncCancel">Cancel</button><button class="go" id="syncSave">Save and sync</button></div>
   </form>
 </dialog>
 
@@ -200,15 +210,19 @@ const TIERS = [
 // ---------- storage ----------
 let store = { decks: {} }, sizes = {};
 try { store = JSON.parse(localStorage.getItem(KEY)) || store; } catch {}
+store.gone = store.gone || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
 try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; localStorage.removeItem('mtgpp:sizes:v1'); } catch {}
+let quiet = false;   // true while a sync writes into the store: those writes are not new changes
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
+  if (!quiet && deck && store.decks[deck]) store.decks[deck].updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(store)); if (!quiet) syncSoon(); return true; }
   catch { msg('This browser is out of storage space. Export your picks now, then delete a deck you have finished.', true); return false; }
 }
 let sizeTimer = null;
 function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
+const FLAGS = ['textless', 'hold'];   // per-card ticks in the sheet header; each travels in the export and the zip
 let selecting = false, sel = new Set(), shownSlugs = [], mq = [];   // download selection; mq: mtgpics art left to open, one per tap
 const D = () => store.decks[deck];
 function msg(t, bad) { const m = $('msg'); m.textContent = t || ''; m.className = bad ? 'warn' : 'note'; }
@@ -368,7 +382,10 @@ async function buildDeck(name, text, keepPicks) {
   // A back face sits right after its front: each face is printed as its own card.
   entries.sort((a, b) => a.front.localeCompare(b.front) || a.face - b.face);
   const old = store.decks[name];
-  store.decks[name] = { v: 2, list: text, built: new Date().toLocaleString(), entries, notFound, basics, picks: keepPicks && old ? old.picks : {} };
+  // A rebuild keeps what the operator chose: picks, finished images and the per-card ticks.
+  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, ...Object.fromEntries(FLAGS.map(f => [f, old[f]])) } : { picks: {} };
+  store.decks[name] = { v: 2, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
+  if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
   for (const [s, p] of Object.entries(store.decks[name].picks)) {
@@ -427,6 +444,8 @@ function renderChips() {
     b.onclick = () => openDeck(name); box.append(b);
   }
   const add = el('button', 'chip add', '+ New deck'); add.onclick = () => $('dlg').showModal(); box.append(add);
+  const sy = el('button', 'chip add', sync.token ? syncState : 'Sync devices');
+  sy.onclick = () => { $('syncTok').value = ''; $('syncDlg').showModal(); }; box.append(sy);
   const f = $('filters'); f.replaceChildren();
   if (!deck) return;
   const d = D(), n = k => d.entries.filter(e => laneOfEntry(d, e) === k).length;
@@ -511,6 +530,7 @@ function openSheet(e) {
   cur = e; shown = PAGE;
   $('stitle').textContent = e.back_of ? `${e.name} (back of ${e.back_of})` : e.name;
   $('sstripe').style.background = manaFill(e.colors);
+  for (const f of FLAGS) $('s' + f).checked = !!(D()[f] || {})[e.slug];
   // Android's back gesture closes the sheet instead of leaving the page.
   if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
@@ -770,7 +790,7 @@ async function sendToPc() {
 function exportData() {
   const d = D();
   return { schema: 'mtg-proxy-picks/v1', deck, exported: new Date().toLocaleString(),
-    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null })) };
+    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null, ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
   const d = D(); const open = d.entries.filter(e => !d.picks[e.slug]).length;
@@ -787,8 +807,70 @@ async function doImport(file) {
   const d = store.decks[data.deck];
   if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
   let n = 0; for (const c of data.cards) if (c.pick && d.entries.some(e => e.slug === c.slug)) { d.picks[c.slug] = c.pick; n++; }
+  for (const c of data.cards) for (const f of FLAGS) if (c[f] && d.entries.some(e => e.slug === c.slug)) (d[f] = d[f] || {})[c.slug] = true;
   persist(); openDeck(data.deck); msg(`Imported ${n} picks.`);
 }
+
+// ---------- sync: decks, picks and ticks in one secret gist, so the phone and the PC share every deck ----------
+// Each deck carries `updated`; the newer copy wins whole. ponytail: two devices editing the same deck inside the
+// same couple of seconds lose the older edit; merge per card if that ever happens.
+const SYNC_KEY = 'mtgpp:sync', GIST_FILE = 'mtg-proxy-picker.json';
+let sync = {}; try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch {}
+let syncState = 'Sync on', syncing = false, syncAgain = false, syncTimer = null;
+const saveSync = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {} };
+const shared = d => ({ list: d.list, picks: d.picks, updated: d.updated || 0, ...Object.fromEntries(FLAGS.map(f => [f, d[f] || {}])) });
+async function gh(path, opts = {}) {
+  const r = await fetch('https://api.github.com' + path, { ...opts, cache: 'no-store',
+    headers: { Authorization: `Bearer ${sync.token}`, Accept: 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token' : `GitHub answered ${r.status}`);
+  return r.json();
+}
+async function pullGist() {
+  if (!sync.gist) {   // first sync on any device: find the gist, or make it
+    const g = (await gh('/gists?per_page=100')).find(x => x.files[GIST_FILE]);
+    sync.gist = g ? g.id : (await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Proxy Art Picker decks', public: false,
+      files: { [GIST_FILE]: { content: '{"decks":{},"gone":{}}' } } }) })).id;
+    saveSync();
+  }
+  const f = (await gh(`/gists/${sync.gist}`)).files[GIST_FILE];
+  const r = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content);
+  return { decks: r.decks || {}, gone: r.gone || {} };
+}
+function syncSoon() { if (sync.token) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2000); } }
+async function syncNow() {
+  if (!sync.token) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncState = 'Syncing'; renderChips();
+  try {
+    const r = await pullGist();
+    let push = false;
+    for (const n of new Set([...Object.keys(r.decks), ...Object.keys(store.decks), ...Object.keys(r.gone), ...Object.keys(store.gone)])) {
+      const L = store.decks[n], R = r.decks[n], gone = Math.max(store.gone[n] || 0, r.gone[n] || 0);
+      if (gone && gone >= Math.max(L ? L.updated || 0 : 0, R ? R.updated : 0)) {   // deleted after its last change
+        if (L) { delete store.decks[n]; if (deck === n) deck = null; }
+        if (R) delete r.decks[n];
+        push = push || r.gone[n] !== gone || Boolean(R); store.gone[n] = r.gone[n] = gone;
+        continue;
+      }
+      if (R && (!L || R.updated > (L.updated || 0))) {   // newer elsewhere: take it
+        quiet = true;
+        try { if (!L || L.list !== R.list) await buildDeck(n, R.list, true); } finally { quiet = false; }
+        Object.assign(store.decks[n], { picks: R.picks, updated: R.updated }, Object.fromEntries(FLAGS.map(f => [f, R[f] || {}])));
+      } else if (L && (!R || (L.updated || 0) > R.updated)) { r.decks[n] = shared(L); push = true; }   // newer here: send it
+    }
+    if (push) await gh(`/gists/${sync.gist}`, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(r) } } }) });
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {}
+    syncState = `Synced ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  } catch (err) {
+    syncState = 'Sync failed'; msg(`Sync stopped: ${err.message}. Your changes are safe on this device; the page tries again on the next change.`, true);
+  } finally {
+    syncing = false;
+    if (!deck || !store.decks[deck]) { const f = Object.keys(store.decks)[0]; if (f) openDeck(f); else { deck = null; $('tools').hidden = true; } }
+    if (!cur) { renderChips(); renderWall(); }
+    if (syncAgain) { syncAgain = false; syncSoon(); }
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });   // back from the other device
 
 // ---------- confirm dialog ----------
 function ask(text) { return new Promise(res => { $('askText').textContent = text; $('askYes').onclick = () => { $('ask').close(); res(true); }; $('askNo').onclick = () => { $('ask').close(); res(false); }; $('ask').showModal(); }); }
@@ -798,6 +880,7 @@ $('sclose').onclick = closeSheet;
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
+for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug]; persist(); };
 $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
@@ -829,6 +912,7 @@ $('refresh').onclick = async () => {
 $('del').onclick = async () => {
   if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
   idbDo('readwrite', s => s.delete(IDBKeyRange.bound(deck + '/', deck + '/￿'))).catch(() => {});
+  store.gone[deck] = Date.now();   // so the delete reaches the other devices
   delete store.decks[deck]; persist(); deck = Object.keys(store.decks)[0] || null;
   if (deck) openDeck(deck); else { $('tools').hidden = true; renderChips(); renderWall(); }
 };
@@ -836,6 +920,10 @@ $('del').onclick = async () => {
 let saved = null; try { saved = localStorage.getItem('mtgpp:deck'); } catch {}
 const first = store.decks[saved] ? saved : Object.keys(store.decks)[0];
 if (first) openDeck(first); else { renderChips(); renderWall(); }
+$('syncCancel').onclick = () => $('syncDlg').close();
+$('syncSave').onclick = ev => { ev.preventDefault(); const t = $('syncTok').value.trim(); if (!t) return; sync = { token: t }; saveSync(); $('syncDlg').close(); syncNow(); };
+$('syncOff').onclick = () => { sync = {}; saveSync(); $('syncDlg').close(); renderChips(); msg('Sync is off on this device. Its decks stay here.'); };
+syncNow();
 }
 </script>
 </body>
