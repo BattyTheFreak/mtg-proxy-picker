@@ -134,6 +134,9 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--G);opacity:.9;box-shadow:0 2px 8px #0008;pointer-events:none}
 .joy.locked{opacity:.4;cursor:not-allowed}
 .fzoom{display:flex;flex-direction:column;gap:8px}
+.fnudge{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:2px}
+.fnudge button{padding:0;min-height:0;font-size:15px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#fnu{grid-area:1/2}#fnl{grid-area:2/1}#fnr{grid-area:2/3}#fnd{grid-area:3/2}
 .fzoom button{width:60px;min-height:60px;font-size:28px;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .fref{flex:none;padding:0;border-radius:8px;overflow:hidden;background:none;border:2px solid var(--line)}
 .fref img{display:block;height:136px;width:auto}
@@ -212,6 +215,7 @@ dialog.form textarea{height:38vh}
     <div class="fpad">
       <div class="joy" id="fjoy" role="application" aria-label="Joystick: hold and push to move the box"><b class="u">▲</b><b class="d">▼</b><b class="l">◀</b><b class="r">▶</b><i id="fknob"></i></div>
       <div class="fzoom"><button id="fbig" aria-label="Box bigger">+</button><button id="fsmall" aria-label="Box smaller">−</button></div>
+      <div class="fnudge" aria-label="Nudge the box"><button id="fnu" aria-label="Nudge up">▲</button><button id="fnl" aria-label="Nudge left">◀</button><button id="fnr" aria-label="Nudge right">▶</button><button id="fnd" aria-label="Nudge down">▼</button></div>
       <button class="fref" id="fcardbtn" aria-label="Enlarge the printed card"><img id="fcard" alt="The printed card"></button>
       <div class="fopts">
         <label class="tl"><input type="checkbox" id="fsnap"> Snap to art</label>
@@ -221,7 +225,7 @@ dialog.form textarea{height:38vh}
     </div>
     <div class="fctl">
       <select id="fratio" aria-label="Card shape"></select>
-      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button>
+      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button class="go" id="fband" title="Whole art, set so the art's middle sits midway between the title bar and the text box">Whole art, centred</button>
     </div>
   </section>
   <section class="cctl" id="cctl" aria-label="This card">
@@ -912,6 +916,8 @@ const textTop = n => n <= 130 ? 0.681 : n <= 160 ? 0.635 : n <= 175 ? 0.593 : 0.
 // art (this 5:7 box) at left .030, top .020, right .970, bottom .987 of the canvas and fills the rim outside it
 // itself; #fov's CSS maps the canvas onto the box. ponytail: the cut line assumes Proxyshop's 1/8 inch (150 px) bleed
 // and a 1/8 inch corner; measure a printed card if a cut ever lands wrong.
+const ART_T = 0.020, ART_H = 0.967, TITLE_BOTTOM = 0.138;   // the art's top and height on the canvas; the title bar's lower edge
+const cardTextTop = (d, e) => (d.textless || {})[e.slug] ? 0.832 : textTop(e.chars == null ? 131 : e.chars);
 function frameSVG({ top, textless, legend, pt, dfc }) {
   const X = v => Math.round(v * 3264), Y = v => Math.round(v * 4440);
   const poly = pts => `<path class="b" d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z"/>`;
@@ -956,7 +962,7 @@ function frDraw() {
   const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {
     const e = fr.e, tl = !!(d.textless || {})[e.slug];
-    $('fov').innerHTML = frameSVG({ top: tl ? 0.832 : textTop(e.chars == null ? 131 : e.chars), textless: tl, legend: /Legendary/.test(e.type),
+    $('fov').innerHTML = frameSVG({ top: cardTextTop(d, e), textless: tl, legend: /Legendary/.test(e.type),
       pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
   const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
@@ -970,12 +976,14 @@ function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500)
 // Snap after a drag: each axis moves the box onto the art's matching edge (left to left, right to right, top to top,
 // bottom to bottom) when one is within SNAP screen pixels. Both axes in reach is a corner: it snaps on both at once.
 const SNAP = 10;
-function frSnap() {
-  const near = (a, b) => { const t = SNAP / fr.s, d = [a, b].filter(v => Math.abs(v) <= t); return d.length ? d.reduce((p, v) => Math.abs(v) < Math.abs(p) ? v : p) : 0; };
-  fr.x += near(-fr.x, fr.iw - (fr.x + fr.w));
-  fr.y += near(-fr.y, fr.ih - (fr.y + frH()));
+// A nudge passes its direction (-1, 0 or 1 per axis): it snaps only the way it moved, so a nudge away from an edge
+// is never pulled back, and an axis it did not move does not snap.
+function frSnap(sx, sy) {
+  const near = (a, b, dir) => { const t = SNAP / fr.s, d = [a, b].filter(v => Math.abs(v) <= t && (dir == null || v * dir > 0)); return d.length ? d.reduce((p, v) => Math.abs(v) < Math.abs(p) ? v : p) : 0; };
+  fr.x += near(-fr.x, fr.iw - (fr.x + fr.w), sx);
+  fr.y += near(-fr.y, fr.ih - (fr.y + frH()), sy);
 }
-console.assert((() => { const o = fr; fr = { s: 1, x: 6, y: 300, w: 500, r: 'std', iw: 1000, ih: 1400 }; frSnap(); const ok = fr.x === 0 && fr.y === 300; fr.x = 494; fr.y = 693; frSnap(); const ok2 = fr.x === 500 && fr.y === 700; fr = o; return ok && ok2; })(), 'frSnap');
+console.assert((() => { const o = fr; fr = { s: 1, x: 6, y: 300, w: 500, r: 'std', iw: 1000, ih: 1400 }; frSnap(); const ok = fr.x === 0 && fr.y === 300; fr.x = 494; fr.y = 693; frSnap(); const ok2 = fr.x === 500 && fr.y === 700; fr.x = 4; frSnap(1, 0); const away = fr.x === 4; frSnap(-1, 0); const toward = fr.x === 0; fr = o; return ok && ok2 && away && toward; })(), 'frSnap');
 function frZoom(m) {
   if (!fr || fr.lock) return;
   const cx = fr.x + fr.w / 2, cy = fr.y + frH() / 2;
@@ -1059,16 +1067,31 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   $('fcardbtn').onclick = () => { $('cardzimg').src = $('fcard').src; $('cardz').showModal(); };
   $('cardz').onclick = () => $('cardz').close();   // a tap anywhere closes it
   $('freset').onclick = () => { if (fr.lock) return; frDefault(); frFit(); frSave(); };
-  $('fwhole').onclick = () => {
+  const whole = () => { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.iw : fr.ih * R; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; };
+  $('fwhole').onclick = () => { if (fr.lock) return; whole(); frFit(); frSave(); };
+  // Whole art, then slide the box so the art's middle sits midway between the title bar and this card's text box.
+  // The whole art always stays inside the box, so art taller than the gap stays as close to centred as it can.
+  $('fband').onclick = () => {
     if (fr.lock) return;
-    const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.iw : fr.ih * R; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2;
+    whole();
+    if (fr.r === 'std') {
+      const h = frH(), mid = ((TITLE_BOTTOM - ART_T) / ART_H + (cardTextTop(D(), fr.e) - ART_T) / ART_H) / 2 * h;
+      fr.y = Math.min(0, Math.max(fr.ih - h, fr.ih / 2 - mid));
+    }
     frFit(); frSave();
   };
+  // Nudge: 2 screen pixels a tap, repeating while held; with Snap ticked it snaps the way it moved.
+  for (const [id, dx, dy] of [['fnu', 0, -1], ['fnd', 0, 1], ['fnl', -1, 0], ['fnr', 1, 0]]) hold($(id), () => {
+    if (!fr || fr.lock) return;
+    fr.x += dx * 2 / fr.s; fr.y += dy * 2 / fr.s;
+    if ($('fsnap').checked) frSnap(dx, dy);
+    frDraw(); frSaveSoon();
+  });
   // PC keys: arrows move the box (Shift for big steps), + and - resize, Enter locks and goes to the next card.
   $('frame').addEventListener('keydown', ev => {
     if (!fr || /SELECT|INPUT|BUTTON/.test(ev.target.tagName) && ev.key === 'Enter') return;
     const k = ev.key, step = (ev.shiftKey ? 60 : 8) / fr.s, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
-    if (mv) { ev.preventDefault(); if (fr.lock) return; fr.x += mv[0] * step; fr.y += mv[1] * step; frDraw(); frSaveSoon(); }
+    if (mv) { ev.preventDefault(); if (fr.lock) return; fr.x += mv[0] * step; fr.y += mv[1] * step; if ($('fsnap').checked) frSnap(mv[0], mv[1]); frDraw(); frSaveSoon(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); frZoom(1.04); }
     else if (k === '-' || k === '_') { ev.preventDefault(); frZoom(1 / 1.04); }
     else if (k === 'Enter') { ev.preventDefault(); $('fnext').click(); }
