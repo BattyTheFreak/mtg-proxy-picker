@@ -90,11 +90,21 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .ub{position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
 .tile.on .ub{top:34px}
 .ubtxt{color:var(--red);font-weight:600}
-.zoom{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(980px,98vw);max-height:98vh;padding:12px}
+/* Zoom: a fixed-height column. The image takes what is left, so the buttons never fall off the screen.
+   dvh follows Android Chrome's address bar; vh is the fallback. */
+.zoom{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(980px,98vw);max-width:100vw;
+  height:96vh;height:96dvh;max-height:100dvh;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+.zoom[open]{display:flex;flex-direction:column}
 .zoom::backdrop{background:#07060ccc}
-.zoom .frame{overflow:auto;max-height:74vh;border-radius:12px;background:var(--panel2);margin:10px 0}
-.zoom img{display:block;width:100%;height:auto}
-.zoom img.actual{width:auto;max-width:none}
+.zoom .frame{flex:1 1 auto;min-height:0;overflow:auto;border-radius:12px;background:var(--panel2);margin:8px 0;display:grid;place-items:center}
+.zoom img{display:block;width:100%;height:100%;object-fit:contain}
+.zoom img.actual{width:auto;height:auto;max-width:none;object-fit:none;place-self:start}
+.zoom .zt,.zoom #zfacts,.zoom .acts{flex:none}
+.zoom #zfacts{margin:0;font-size:13px}
+.zoom .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
+.zoom .acts button{padding:0 6px}
+.zoom #zpick{grid-column:1/-1;order:-1;min-height:56px;font-size:18px}
+@media(max-width:600px){.zoom{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}.zoom .zt{font-size:15px}}
 .zt{display:flex;gap:10px;align-items:center;font:800 18px Rubik,sans-serif}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
@@ -443,6 +453,8 @@ function openSheet(e) {
   cur = e; shown = PAGE;
   $('stitle').textContent = e.back_of ? `${e.name} (back of ${e.back_of})` : e.name;
   $('sstripe').style.background = manaFill(e.colors);
+  // Android's back gesture closes the sheet instead of leaving the page.
+  if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
 }
@@ -484,7 +496,9 @@ function tile(o, n, t, pick) {
   b.onclick = () => zoom(n);
   return b;
 }
-function closeSheet() { $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
+function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }   // popstate hides it
+window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
+function hideSheet() { $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
 
 function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Actual pixels'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
