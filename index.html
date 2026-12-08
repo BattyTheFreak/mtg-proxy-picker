@@ -69,7 +69,11 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .sheet.open{display:block}
 .shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px max(3vw,16px);border-bottom:2px solid var(--line)}
 .shead .row1{display:flex;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
-.shead .tl{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.shead .tl input{width:20px;height:20px}
+.shead .row2{display:flex;flex-wrap:wrap;gap:8px;max-width:1240px;margin:8px auto 0}
+.tl{display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;
+  border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;user-select:none}
+.tl input{width:22px;height:22px;margin:0;accent-color:var(--G)}
+.tl:has(input:checked){border-color:var(--G)}
 .shead h3{font:800 clamp(20px,4.5vw,30px)/1.1 Rubik,sans-serif;margin:0;flex:1}
 .stripe{height:8px;border-radius:4px;margin:8px auto 0;max-width:1240px}
 .tabs{display:flex;gap:8px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none}
@@ -114,22 +118,28 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 @media(max-width:600px){.zoom{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}.zoom .zt{font-size:15px}}
 .zt{display:flex;gap:10px;align-items:center;font:800 18px Rubik,sans-serif}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
-.fr{width:min(1240px,98vw)}
-.fr .fwrap{flex:1 1 auto;min-height:0;display:flex;gap:8px;margin:8px 0}
+/* the frame panel: in the card sheet, under the arts, for the picked art */
+.fr{max-width:1240px;margin:0 auto;padding:12px max(3vw,16px) 110px;border-top:2px solid var(--line);scroll-margin-top:190px}   /* clears the sticky card header */
+@media(max-width:600px){.tl{padding:0 10px;font-size:14px}}
+.fr h4{font:800 20px Rubik,sans-serif;margin:0 0 4px}
+.fr .fwrap{display:flex;gap:10px;margin:8px 0;height:min(72vh,820px)}
 .fr .frefs{flex:0 0 22%;display:flex;flex-direction:column;gap:8px;min-height:0}
 .fr .frefs img{width:100%;height:auto;max-height:calc(50% - 4px);object-fit:contain;border-radius:8px;flex:0 1 auto;min-height:0}
-.fr .fstage{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;border-radius:12px;touch-action:none;cursor:move;
+.fr .fstage{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;border-radius:12px;touch-action:none;cursor:move;outline-offset:2px;
   background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2)}   /* checks: blank, ChatGPT paints it */
 .fr #fimg{position:absolute;width:auto;height:auto;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
 #fbox{position:absolute;outline:3px solid #ff3b3b;box-shadow:0 0 0 9999px #0007;pointer-events:none}
 #fbox.locked{outline-color:var(--G)}
 #fov{position:absolute;inset:0}
 #fov i{position:absolute;background:#000;opacity:.5;border-radius:6px;color:#fff;font:600 12px Inter,sans-serif;display:grid;place-items:center;overflow:hidden}
-.fr #ffacts{margin:0 0 8px;font-size:14px;flex:none}
-.fr .fctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;flex:none}
-.fr .fctl .tl{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.fr .fctl .tl input{width:20px;height:20px}
-.fr .fctl select{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px;font-size:15px}
-@media(max-width:700px){.fr .fwrap{flex-direction:column}.fr .frefs{flex:0 0 20%;flex-direction:row;justify-content:center}.fr .frefs img{width:auto;max-width:calc(50% - 4px);max-height:100%}}
+.fr #ffacts{margin:0;font-size:14px;min-height:42px}
+.fr .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fr .fctl button,.fr .fctl select{min-height:44px}
+.fr #fsmall,.fr #fbig{width:52px;font-size:24px;padding:0}
+.fr #fnext{flex:1 1 220px;font-size:17px}
+.fr .fctl select{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
+@media(max-width:700px){.fr .fwrap{flex-direction:column;height:auto}.fr .frefs{flex:none;height:120px;flex-direction:row;justify-content:center}
+  .fr .frefs img{width:auto;max-width:calc(50% - 4px);max-height:100%}.fr .fstage{flex:none;height:62vh}}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
 dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
 dialog.form::backdrop{background:#07060ccc}
@@ -168,11 +178,32 @@ dialog.form textarea{height:38vh}
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><h3 id="stitle"></h3><label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label><label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label><button id="sframe">Frame</button><button id="sclose">Done</button></div>
+    <div class="row1"><h3 id="stitle"></h3><button id="sclose">Done</button></div>
+    <div class="row2">
+      <label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label>
+      <label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label>
+      <button id="sframe" hidden>Frame</button>
+    </div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
   <div class="sbody" id="sbody"></div>
+  <section class="fr" id="frame" hidden aria-labelledby="ftitle">
+    <h4 id="ftitle">Frame</h4>
+    <p class="note" id="ffacts"></p>
+    <div class="fwrap">
+      <div class="frefs"><img id="fcard" alt="The printed card"><img id="fcrop" alt="The art as the card was printed"></div>
+      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: drag to move, pinch or wheel to resize; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><div id="fov"><i id="fovt"></i><i id="fovx"></i></div></div></div>
+    </div>
+    <div class="fctl">
+      <select id="fratio" aria-label="Card shape"></select>
+      <button id="fsmall" aria-label="Box smaller">−</button><button id="fbig" aria-label="Box bigger">+</button>
+      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button>
+      <label class="tl"><input type="checkbox" id="fover" checked> Card overlay</label>
+      <label class="tl"><input type="checkbox" id="flock"> Lock</label>
+      <button class="go" id="fnext">Lock and next card</button>
+    </div>
+  </section>
 </section>
 
 <dialog class="zoom" id="zoom" aria-labelledby="ztitle">
@@ -180,23 +211,6 @@ dialog.form textarea{height:38vh}
   <div class="frame"><img id="zimg" alt=""></div>
   <p class="note" id="zfacts"></p>
   <div class="acts"><button id="zsize">Full size</button><button id="zsave">Download</button><button id="zprev">Prev</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
-</dialog>
-
-<dialog class="zoom fr" id="frame" aria-labelledby="ftitle">
-  <div class="zt"><span id="ftitle"></span></div>
-  <div class="fwrap">
-    <div class="frefs"><img id="fcard" alt="The printed card"><img id="fcrop" alt="The art as the card was printed"></div>
-    <div class="fstage" id="fstage"><img id="fimg" alt="" draggable="false"><div id="fbox"><div id="fov"><i id="fovt"></i><i id="fovx"></i></div></div></div>
-  </div>
-  <p class="note" id="ffacts"></p>
-  <div class="fctl">
-    <select id="fratio" aria-label="Card shape"></select>
-    <button id="fsmall">Box smaller</button><button id="fbig">Box bigger</button><button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button>
-    <label class="tl"><input type="checkbox" id="fover" checked> Card overlay</label>
-    <label class="tl"><input type="checkbox" id="ftl"> Textless</label>
-    <label class="tl"><input type="checkbox" id="flock"> Lock</label>
-    <button id="fdone">Close</button><button class="go" id="fnext">Lock and next</button>
-  </div>
 </dialog>
 
 <dialog class="form" id="dlg">
@@ -552,7 +566,7 @@ function slot(e) {
   if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
   b.append(el('span', 'badge', on ? '✓' : p ? LANES[lane] : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
   b.onclick = () => {
-    if (!selecting) { if (filter === 'frame') openFrame(e); else openSheet(e); return; }
+    if (!selecting) { openSheet(e); if (filter === 'frame') toFrame(); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
     if (on) sel.delete(e.slug); else sel.add(e.slug);
     mq = []; renderWall();
@@ -592,7 +606,7 @@ function renderSheet(keepScroll) {
   });
   if (e.opts.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, e.opts.length - shown)} more of ${e.opts.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
   if (keepScroll) $('sheet').scrollTop = y;
-  frameButton();
+  frameButton(); showFrame();
 }
 function tile(o, n, t, pick) {
   const s = info(o);
@@ -611,7 +625,7 @@ function tile(o, n, t, pick) {
 }
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }   // popstate hides it
 window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
-function hideSheet() { $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
+function hideSheet() { closeFrame(); $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
 
 function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
@@ -632,10 +646,13 @@ function pick(o) {
   if (!s || !s.url) { msg('That image has not loaded yet. Try again in a moment.', true); return; }
   if (d.done && d.done[cur.slug] && d.done[cur.slug].k !== o.k) dropFinished(cur.slug);   // made from the old pick
   if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; dropFinished(cur.slug); persist(); renderSheet(true); return; }
+  if (fr && frTimer) frSave();
+  const old = d.picks[cur.slug], f = (d.frame || {})[cur.slug];
   d.picks[cur.slug] = { k: o.k, set: o.set, num: o.num, artist: o.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: o.ub };
+  if (f && old && old.w && s.w)   // another art: the frame stays in the same place, scaled to the new art, and unlocks
+    d.frame[cur.slug] = { k: o.k, r: f.r, x: Math.round(f.x * s.w / old.w), y: Math.round(f.y * s.h / old.h), w: Math.round(f.w * s.w / old.w), lock: false };
   persist();
-  const next = d.entries.find(e => !d.picks[e.slug] && e.slug !== cur.slug);
-  if (next) openSheet(next); else closeSheet();
+  renderSheet(true); toFrame();   // stay on the card: the frame panel below shows the new pick
 }
 
 // ---------- finished ChatGPT images: kept on this device in IndexedDB ----------
@@ -879,7 +896,7 @@ function frDraw() {
   $('fbox').classList.toggle('locked', fr.lock);
   const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {   // the faux card: title bar (a legend's crown starts higher) and the text box this card's rules text gets
-    const tl = $('ftl').checked, top = tl ? 0.832 : textTop(fr.e.chars == null ? 131 : fr.e.chars), t0 = /Legendary/.test(fr.e.type) ? 0.052 : 0.072;
+    const tl = !!(d.textless || {})[fr.e.slug], top = tl ? 0.832 : textTop(fr.e.chars == null ? 131 : fr.e.chars), t0 = /Legendary/.test(fr.e.type) ? 0.052 : 0.072;
     Object.assign($('fovt').style, { top: t0 * 100 + '%', height: (0.135 - t0) * 100 + '%', left: '9%', right: '9%' });
     Object.assign($('fovx').style, { top: top * 100 + '%', height: (0.898 - top) * 100 + '%', left: '10.5%', right: '10.5%' });
     $('fovt').textContent = 'Title'; $('fovx').textContent = tl ? 'Type line' : 'Type line and text box';
@@ -898,31 +915,35 @@ function frZoom(m) {
   fr.w = Math.min(Math.max(fr.w * m, 40), (fr.iw + fr.ih) * 6); fr.x = cx - fr.w / 2; fr.y = cy - frH() / 2;
   frFit(); frSaveSoon();
 }
-function openFrame(e) {
-  const d = D(), p = d.picks[e.slug];
-  if (!p || !p.w) { msg(`Pick an art for ${e.name} first.`); return; }
+// The frame panel sits in the card sheet under the arts and always shows the picked art. Picking another art keeps
+// the frame where it was (scaled to the new art's size); see pick().
+function showFrame() {
+  const d = D(), e = cur, p = e && d.picks[e.slug];
+  if (!p || !p.w) { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; return; }
+  if (fr && fr.e === e && fr.p.k === p.k) { fr.p = p; frDraw(); return; }
   if (fr && frTimer) frSave();
   const o = e.opts.find(x => x.k === p.k), f = frameOf(d, e);
   fr = { e, p, iw: p.w, ih: p.h, r: /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std', lock: false, ...(f || {}) };
   if (!f) frDefault();
-  $('ftitle').textContent = `Frame: ${e.back_of ? `${e.name} (back of ${e.back_of})` : e.name}`;
+  $('ftitle').textContent = `Frame on ${p.set} ${p.num}`;
   $('fimg').src = p.url;
   $('fcard').src = o ? `https://cards.scryfall.io/normal/${o.back ? 'back' : 'front'}/${o.id[0]}/${o.id[1]}/${o.id}.jpg` : '';
   $('fcrop').src = o ? cropUrl(o) : '';
-  $('fratio').value = fr.r; $('flock').checked = fr.lock; $('ftl').checked = !!(d.textless || {})[e.slug];
-  if (!$('frame').open) $('frame').showModal();
+  $('fratio').value = fr.r; $('flock').checked = fr.lock;
+  $('frame').hidden = false;
   requestAnimationFrame(frFit);
   if (e.chars == null) {   // a deck built before the page kept each card's text length
     const want = fr;
     sf(`${API}/cards/${p.set.toLowerCase()}/${p.num}`).then(c => { const face = (c.card_faces || [])[e.face] || c; e.chars = rulesChars(face.oracle_text == null ? c.oracle_text || '' : face.oracle_text); if (fr === want) frDraw(); }).catch(() => {});
   }
 }
-function frameButton() {   // the sheet's Frame button: hidden until there is a pick, "Framed" once locked
+function frameButton() {   // the header's jump to the frame panel: hidden until there is a pick, "Framed" once locked
   if (!cur) return;
   const d = D(), p = d.picks[cur.slug], f = frameOf(d, cur);
-  $('sframe').hidden = !(p && p.w); $('sframe').textContent = f && f.lock ? 'Framed ✓' : 'Frame';
+  $('sframe').hidden = !(p && p.w); $('sframe').textContent = f && f.lock ? 'Framed ✓ ↓' : 'Frame ↓';
 }
-function closeFrame() { if (fr && frTimer) frSave(); fr = null; if ($('frame').open) $('frame').close(); if (cur) renderSheet(true); else { renderChips(); renderWall(); } }
+function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
+const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 {
   const st = $('fstage'), pts = new Map(); let drag = null;
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
@@ -963,16 +984,14 @@ function closeFrame() { if (fr && frTimer) frSave(); fr = null; if ($('frame').o
     else if (k === 'Enter') { ev.preventDefault(); $('fnext').click(); }
   });
   $('fover').onchange = frDraw;
-  $('ftl').onchange = ev => { const d = D(); d.textless = d.textless || {}; if (ev.target.checked) d.textless[fr.e.slug] = true; else delete d.textless[fr.e.slug]; $('stextless').checked = ev.target.checked; persist(); frDraw(); };
-  $('flock').onchange = ev => { fr.lock = ev.target.checked; frSave(); frDraw(); };
-  $('fdone').onclick = closeFrame;
-  $('fnext').onclick = () => {
+  $('flock').onchange = ev => { fr.lock = ev.target.checked; frSave(); frDraw(); frameButton(); };
+  $('fnext').onclick = () => {   // lock, then the next card that still needs a pick or a frame
     const d = D(), i = d.entries.indexOf(fr.e);
     fr.lock = true; frSave();
-    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => needsFrame(d, e));
-    if (next) openFrame(next); else { closeFrame(); msg('Every picked card that needs a frame has one.'); }
+    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => !d.picks[e.slug] || needsFrame(d, e));
+    if (next) { openSheet(next); if (d.picks[next.slug]) toFrame(); } else { closeSheet(); msg('Every card has a pick, and every one that needs a frame has one.'); }
   };
-  $('frame').addEventListener('cancel', ev => { ev.preventDefault(); closeFrame(); });   // Esc
+  $('sframe').onclick = toFrame;
   window.addEventListener('resize', () => { if (fr) frFit(); });
 }
 
@@ -1050,11 +1069,10 @@ function ask(text) { return new Promise(res => { $('askText').textContent = text
 
 // ---------- events ----------
 $('sclose').onclick = closeSheet;
-$('sframe').onclick = () => openFrame(cur);
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
-for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug]; persist(); };
+for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug]; persist(); if (fr) frDraw(); };
 $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
