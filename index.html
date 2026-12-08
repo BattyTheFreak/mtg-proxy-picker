@@ -130,8 +130,11 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .fr #fimg{position:absolute;width:auto;height:auto;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
 #fbox{position:absolute;outline:3px solid #ff3b3b;box-shadow:0 0 0 9999px #0007;pointer-events:none}
 #fbox.locked{outline-color:var(--G)}
-#fov{position:absolute;inset:0}
-#fov i{position:absolute;background:#000;opacity:.5;border-radius:6px;color:#fff;font:600 12px Inter,sans-serif;display:grid;place-items:center;overflow:hidden}
+/* The overlay is drawn on the whole Proxyshop canvas; the art (the box) fills only part of it, see FRAME below */
+#fov{position:absolute;left:-3.191%;top:-2.068%;width:106.383%;height:103.413%;overflow:visible}
+#fov .b{fill:#000;fill-opacity:.5;stroke:#fff;stroke-opacity:.85;stroke-width:6}
+#fov .cut{fill:none;stroke:#fff;stroke-width:8;stroke-dasharray:40 28}
+#fov text{fill:#fff;font:600 84px Inter,sans-serif;dominant-baseline:middle}
 .fr #ffacts{margin:0;font-size:14px;min-height:42px}
 .fr .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fr .fctl button,.fr .fctl select{min-height:44px}
@@ -193,13 +196,14 @@ dialog.form textarea{height:38vh}
     <p class="note" id="ffacts"></p>
     <div class="fwrap">
       <div class="frefs"><img id="fcard" alt="The printed card"><img id="fcrop" alt="The art as the card was printed"></div>
-      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: drag to move, pinch or wheel to resize; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><div id="fov"><i id="fovt"></i><i id="fovx"></i></div></div></div>
+      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: drag to move, pinch or wheel to resize; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
     </div>
     <div class="fctl">
       <select id="fratio" aria-label="Card shape"></select>
       <button id="fsmall" aria-label="Box smaller">−</button><button id="fbig" aria-label="Box bigger">+</button>
       <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button>
       <label class="tl"><input type="checkbox" id="fover" checked> Card overlay</label>
+      <label class="tl" title="When you let go of the box after a drag, a corner or side that is very close to the art's corner or side jumps onto it"><input type="checkbox" id="fsnap"> Snap to art</label>
       <label class="tl"><input type="checkbox" id="flock"> Lock</label>
       <button class="go" id="fnext">Lock and next card</button>
     </div>
@@ -875,6 +879,32 @@ async function doImport(file) {
 const RATIOS = { std: [5 / 7, '5:7 card'], tall: [5 / 12, 'Tall 5:12: Saga, Class, Case'], wide: [2.9, 'Wide 2.9:1: Battle, Room'] };
 const rulesChars = t => t.replace(/ ?\([^)]*\)/g, '').replace(/\{[^}]+\}/g, '@').trim().length;   // no reminder text; a mana symbol is one character
 const textTop = n => n <= 130 ? 0.681 : n <= 160 ? 0.635 : n <= 175 ? 0.593 : 0.552;
+// FRAME: the operator's borderless Proxyshop frame, measured 2026-12-08 on the finished Xenagos renders (3264 x 4440
+// canvas with bleed). Numbers are fractions of the canvas, outer edge of each part's dark outline. Proxyshop puts the
+// art (this 5:7 box) at left .030, top .020, right .970, bottom .987 of the canvas and fills the rim outside it
+// itself; #fov's CSS maps the canvas onto the box. ponytail: the cut line assumes Proxyshop's 1/8 inch (150 px) bleed
+// and a 1/8 inch corner; measure a printed card if a cut ever lands wrong.
+function frameSVG({ top, textless, legend, pt, dfc }) {
+  const X = v => Math.round(v * 3264), Y = v => Math.round(v * 4440);
+  const poly = pts => `<path class="b" d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z"/>`;
+  const rect = (x0, y0, x1, y1, r) => `<rect class="b" x="${X(x0)}" y="${Y(y0)}" width="${X(x1) - X(x0)}" height="${Y(y1) - Y(y0)}" rx="${r}"/>`;
+  const label = (x, y, t, a = 'start') => `<text x="${X(x)}" y="${Y(y)}" text-anchor="${a}">${t}</text>`;
+  const octo = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return poly([[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]); };
+  const s = [`<rect class="cut" x="150" y="150" width="2964" height="4140" rx="150"/>`];
+  if (legend) {   // the crown: wings at the ends, two dips each side, top at .052 in the middle (read off Godo)
+    const half = [[0.073, 0.146], [0.073, 0.060], [0.08, 0.0565], [0.095, 0.058], [0.14, 0.069], [0.19, 0.072], [0.21, 0.055], [0.25, 0.066], [0.30, 0.0715], [0.38, 0.070], [0.42, 0.058], [0.45, 0.0525]];
+    s.push(poly([...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])]));
+  }
+  s.push(rect(0.0898, 0.0705, 0.9102, 0.138, 48));
+  if (dfc) s.push(poly([[0.0675, 0.104], [0.085, 0.080], [0.11, 0.0705], [0.15, 0.0705], [0.15, 0.138], [0.11, 0.138], [0.085, 0.128]]));   // the face icon
+  s.push(label(dfc ? 0.17 : 0.12, 0.104, 'Name'), label(0.88, 0.104, 'Mana cost', 'end'));
+  s.push(rect(0.0905, top - 0.0015, 0.9095, top + 0.0655, 48), label(0.12, top + 0.032, 'Type line'));
+  if (!textless) s.push(rect(0.103, top + 0.0597, 0.897, 0.9015, 10), label(0.12, (top + 0.0597 + 0.9015) / 2, 'Rules text'));
+  if (pt) s.push(textless ? octo(0.759, 0.838, 0.910, 0.894) : octo(0.753, 0.8635, 0.905, 0.917), label(textless ? 0.8345 : 0.829, textless ? 0.866 : 0.890, 'P/T', 'middle'));
+  if (dfc) s.push(poly([[0.073, 0.881], [0.09, 0.862], [0.455, 0.862], [0.476, 0.881], [0.455, 0.9007], [0.09, 0.9007]]), label(0.10, 0.881, 'Other face'));
+  s.push(label(0.5, 0.982, 'Cut line', 'middle'));
+  return s.join('');
+}
 function frameOf(d, e) { const p = d.picks[e.slug], f = (d.frame || {})[e.slug]; return p && f && f.k === p.k && RATIOS[f.r] ? f : null; }
 function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
 function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
@@ -895,11 +925,10 @@ function frDraw() {
   Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
   $('fbox').classList.toggle('locked', fr.lock);
   const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
-  if (ov) {   // the faux card: title bar (a legend's crown starts higher) and the text box this card's rules text gets
-    const tl = !!(d.textless || {})[fr.e.slug], top = tl ? 0.832 : textTop(fr.e.chars == null ? 131 : fr.e.chars), t0 = /Legendary/.test(fr.e.type) ? 0.052 : 0.072;
-    Object.assign($('fovt').style, { top: t0 * 100 + '%', height: (0.135 - t0) * 100 + '%', left: '9%', right: '9%' });
-    Object.assign($('fovx').style, { top: top * 100 + '%', height: (0.898 - top) * 100 + '%', left: '10.5%', right: '10.5%' });
-    $('fovt').textContent = 'Title'; $('fovx').textContent = tl ? 'Type line' : 'Type line and text box';
+  if (ov) {
+    const e = fr.e, tl = !!(d.textless || {})[e.slug];
+    $('fov').innerHTML = frameSVG({ top: tl ? 0.832 : textTop(e.chars == null ? 131 : e.chars), textless: tl, legend: /Legendary/.test(e.type),
+      pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
   const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
   $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
@@ -909,6 +938,15 @@ function frDraw() {
 }
 function frSave() { clearTimeout(frTimer); frTimer = null; const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
 function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
+// Snap after a drag: each axis moves the box onto the art's matching edge (left to left, right to right, top to top,
+// bottom to bottom) when one is within SNAP screen pixels. Both axes in reach is a corner: it snaps on both at once.
+const SNAP = 10;
+function frSnap() {
+  const near = (a, b) => { const t = SNAP / fr.s, d = [a, b].filter(v => Math.abs(v) <= t); return d.length ? d.reduce((p, v) => Math.abs(v) < Math.abs(p) ? v : p) : 0; };
+  fr.x += near(-fr.x, fr.iw - (fr.x + fr.w));
+  fr.y += near(-fr.y, fr.ih - (fr.y + frH()));
+}
+console.assert((() => { const o = fr; fr = { s: 1, x: 6, y: 300, w: 500, r: 'std', iw: 1000, ih: 1400 }; frSnap(); const ok = fr.x === 0 && fr.y === 300; fr.x = 494; fr.y = 693; frSnap(); const ok2 = fr.x === 500 && fr.y === 700; fr = o; return ok && ok2; })(), 'frSnap');
 function frZoom(m) {
   if (!fr || fr.lock) return;
   const cx = fr.x + fr.w / 2, cy = fr.y + frH() / 2;
@@ -955,13 +993,13 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
     if (pts.size === 2 && drag.dist) {   // pinch: resize about the box's centre
       const cx = drag.x + drag.w / 2, cy = drag.y + drag.w / RATIOS[fr.r][0] / 2;
       fr.w = Math.max(40, drag.w * dist() / drag.dist); fr.x = cx - fr.w / 2; fr.y = cy - frH() / 2;
-    } else if (pts.size === 1) { fr.x = drag.x + (ev.clientX - drag.px) / fr.s; fr.y = drag.y + (ev.clientY - drag.py) / fr.s; }
+    } else if (pts.size === 1) { fr.x = drag.x + (ev.clientX - drag.px) / fr.s; fr.y = drag.y + (ev.clientY - drag.py) / fr.s; drag.moved = true; }
     frDraw();
   };
   st.onpointerup = st.onpointercancel = ev => {
     if (!pts.delete(ev.pointerId) || !fr) return;
     if (pts.size) { const [x, y] = [...pts.values()][0]; grab(x, y); return; }
-    drag = null; frFit(); frSaveSoon();
+    if (drag.moved && $('fsnap').checked) frSnap(); drag = null; frFit(); frSaveSoon();
   };
   st.addEventListener('wheel', ev => { ev.preventDefault(); frZoom(ev.deltaY < 0 ? 1.05 : 1 / 1.05); }, { passive: false });
   for (const [k, [, label]] of Object.entries(RATIOS)) { const o = el('option', '', label); o.value = k; $('fratio').append(o); }
