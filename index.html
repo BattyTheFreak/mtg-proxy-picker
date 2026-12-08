@@ -49,6 +49,14 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot .plate{position:absolute;left:6px;right:6px;bottom:6px;background:#0d0b16d9;color:#fff;border-radius:8px;padding:4px 6px;font:600 12px/1.25 Inter;text-align:start}
 .slot .badge{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font:800 12px Rubik;background:#0d0b16d9;color:#fff;padding:0 6px}
 .slot.done .badge{background:var(--G);color:#062b16}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.job{background:var(--panel);border:3px solid var(--t2);border-radius:14px;padding:10px;display:grid;gap:8px}
+.job.fin{border-color:var(--G)}
+.job .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.job figure{margin:0}.job figure img{display:block;width:100%;max-height:260px;object-fit:contain;background:var(--panel2);border-radius:8px}
+.job figcaption{font-size:12px;opacity:.8}
+.job .empty{aspect-ratio:5/7;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;text-align:center;font-size:13px;padding:8px;opacity:.8}
+.job .acts{display:flex;gap:8px;flex-wrap:wrap}
 .slot.back::before{content:"BACK";position:absolute;top:6px;left:6px;z-index:1;border-radius:99px;padding:2px 8px;font:800 11px Rubik;background:#0d0b16d9;color:#fff}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:none}
 .sheet.open{display:block}
@@ -118,6 +126,7 @@ dialog.form textarea{height:38vh}
     <button id="refresh">Refresh from Scryfall</button>
     <button id="del">Delete deck</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <input type="file" id="finFile" accept="image/*" hidden>
   </div>
   <div id="list"></div>
 </main>
@@ -382,7 +391,7 @@ function renderChips() {
   const add = el('button', 'chip add', '+ New deck'); add.onclick = () => $('dlg').showModal(); box.append(add);
   const f = $('filters'); f.replaceChildren();
   if (!deck) return;
-  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked']]) {
+  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['work', 'Work']]) {
     const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
     b.onclick = () => { filter = k; renderChips(); renderWall(); }; f.append(b);
   }
@@ -407,6 +416,7 @@ function renderWall() {
   const list = $('list'); list.replaceChildren();
   const d = D();
   if (!d) { list.append(el('p', 'note', 'Press "+ New deck" and paste a decklist to start.')); return; }
+  if (filter === 'work') { renderWork(); return; }
   const show = e => filter === 'all' || (filter === 'done') === Boolean(d.picks[e.slug]);
   for (const [title, group] of [['Cards', d.entries.filter(e => e.kind === 'card')], ['Tokens and extras', d.entries.filter(e => e.kind !== 'card')]]) {
     const vis = group.filter(show); if (!vis.length) continue;
@@ -492,11 +502,161 @@ function pick(o) {
   const d = D(), s = info(o);
   if ($('zoom').open) $('zoom').close();
   if (!s || !s.url) { msg('That image has not loaded yet. Try again in a moment.', true); return; }
-  if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; persist(); renderSheet(true); return; }
+  if (d.done && d.done[cur.slug] && d.done[cur.slug].k !== o.k) dropFinished(cur.slug);   // made from the old pick
+  if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; dropFinished(cur.slug); persist(); renderSheet(true); return; }
   d.picks[cur.slug] = { k: o.k, set: o.set, num: o.num, artist: o.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: o.ub };
   persist();
   const next = d.entries.find(e => !d.picks[e.slug] && e.slug !== cur.slug);
   if (next) openSheet(next); else closeSheet();
+}
+
+// ---------- finished ChatGPT images: kept on this device in IndexedDB ----------
+let dbp = null;
+const idb = () => dbp || (dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('mtgpp', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('finished');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+async function idbDo(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => { const tx = db.transaction('finished', mode), q = fn(tx.objectStore('finished')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
+}
+const fkey = slug => `${deck}/${slug}`;
+const furls = new Map();   // key -> object URL, so a redraw does not reload the blob
+function forgetUrl(key) { if (furls.has(key)) { URL.revokeObjectURL(furls.get(key)); furls.delete(key); } }
+function dropFinished(slug) {
+  const d = D(); if (!d.done || !d.done[slug]) return;
+  delete d.done[slug]; forgetUrl(fkey(slug));
+  idbDo('readwrite', s => s.delete(fkey(slug))).catch(() => {});
+}
+async function addFinished(slug, file) {
+  const d = D(), p = d.picks[slug];
+  let bmp; try { bmp = await createImageBitmap(file); } catch { msg('That file is not an image this browser can read.', true); return; }
+  const w = bmp.width, h = bmp.height; bmp.close();
+  try { await idbDo('readwrite', s => s.put(file, fkey(slug))); }
+  catch { msg('This phone is out of storage for finished images. Send the deck to the PC, then remove finished images.', true); return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  forgetUrl(fkey(slug));
+  (d.done = d.done || {})[slug] = { k: p.k, w, h, type: file.type || 'image/png' };
+  persist(); renderWall();
+  const e = d.entries.find(x => x.slug === slug);
+  msg(Math.abs(w / h - 5 / 7) < 0.01 ? `${e.name}: finished image added, ${w}x${h}, 5:7.`
+    : `${e.name}: added, but it is ${w}x${h}, not 5:7 (ratio ${(w / h).toFixed(2)}). Ask ChatGPT again, or replace it.`, Math.abs(w / h - 5 / 7) >= 0.01);
+}
+
+// ---------- work view: what goes to ChatGPT, what the PC upscales ----------
+const laneOf = p => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= 1500 ? 'ready' : 'upscale';   // same rule as proxy.py
+let addTarget = null;
+function renderWork() {
+  const d = D(), list = $('list'), done = d.done || {};
+  const picked = d.entries.filter(e => d.picks[e.slug]);
+  const gpt = picked.filter(e => laneOf(d.picks[e.slug]) === 'gpt');
+  const up = picked.filter(e => laneOf(d.picks[e.slug]) === 'upscale' || done[e.slug]);
+  const ready = picked.filter(e => laneOf(d.picks[e.slug]) === 'ready');
+  const open = d.entries.length - picked.length;
+  const nDone = gpt.filter(e => done[e.slug]).length;
+  const top = el('div', 'tools');
+  const send = el('button', 'go', 'Send to PC'); send.onclick = sendToPc; top.append(send);
+  list.append(el('p', 'note', 'ChatGPT cards: press Save art, open a new chat in your ChatGPT project, attach the art and send "go". Save the result, then press Add finished on the same card. Send to PC puts the picks and the finished images in one zip for fetch-art.bat.'), top);
+  if (open) list.append(el('p', 'warn', `${open} cards have no pick yet.`));
+
+  const h1 = el('h2', '', 'ChatGPT'); h1.append(el('span', '', `${nDone} of ${gpt.length} finished`));
+  const g = el('div', 'jobs');
+  for (const e of [...gpt.filter(e => !done[e.slug]), ...gpt.filter(e => done[e.slug])]) g.append(job(e));
+  list.append(h1, gpt.length ? g : el('p', 'note', 'Nothing needs ChatGPT.'));
+
+  for (const [title, group, note] of [['Upscale on the PC', up, 'chaiNNer brings these to 600 DPI. Finished ChatGPT images land here too.'], ['Ready', ready, 'Card shape and 600 DPI already.']]) {
+    const h = el('h2', '', title); h.append(el('span', '', `${group.length} cards`));
+    const wall = el('div', 'wall');
+    for (const e of group) {
+      const p = d.picks[e.slug], f = done[e.slug];
+      const b = el('div', 'slot' + (e.back_of ? ' back' : ''));
+      const i = el('img'); i.loading = 'lazy'; i.alt = ''; b.append(i);
+      if (f) finishedSrc(e.slug, i); else i.src = p.url;
+      const sz = f ? `${f.w}x${f.h}, ChatGPT` : `${p.w}x${p.h}`;
+      b.append(el('span', 'plate', `${e.name} | ${sz}`));
+      wall.append(b);
+    }
+    list.append(h, el('p', 'note', note), wall);
+  }
+}
+function finishedSrc(slug, img) {
+  const key = fkey(slug);
+  if (furls.has(key)) { img.src = furls.get(key); return; }
+  idbDo('readonly', s => s.get(key)).then(b => { if (b) { furls.set(key, URL.createObjectURL(b)); img.src = furls.get(key); } }).catch(() => {});
+}
+function job(e) {
+  const d = D(), p = d.picks[e.slug], f = (d.done || {})[e.slug];
+  const box = el('div', 'job' + (f ? ' fin' : ''));
+  const pair = el('div', 'pair');
+  const a = el('figure'), ai = el('img'); ai.alt = `${e.name}, picked art`; ai.loading = 'lazy'; ai.src = p.url;
+  a.append(ai, el('figcaption', '', `Picked | ${p.w}x${p.h}`));
+  const b = el('figure');
+  if (f) { const bi = el('img'); bi.alt = `${e.name}, finished`; finishedSrc(e.slug, bi); b.append(bi, el('figcaption', '', `Finished | ${f.w}x${f.h}${Math.abs(f.w / f.h - 5 / 7) < 0.01 ? '' : ' | not 5:7'}`)); }
+  else b.append(el('div', 'empty', 'Finished image goes here'));
+  pair.append(a, b);
+  const t = el('b', '', (e.back_of ? 'BACK: ' : '') + (e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  const acts = el('div', 'acts');
+  const save = el('button', '', 'Save art'); save.onclick = () => saveArt(e, p);
+  const add = el('button', 'go', f ? 'Replace' : 'Add finished'); add.onclick = () => { addTarget = e.slug; $('finFile').click(); };
+  acts.append(save, add);
+  if (f) { const rm = el('button', '', 'Remove'); rm.onclick = () => { dropFinished(e.slug); persist(); renderWall(); }; acts.append(rm); }
+  box.append(pair, t, acts);
+  return box;
+}
+async function saveArt(e, p) {
+  const name = `${slugify(e.name)}.jpg`;
+  if (p.src === 'scryfall') {   // Scryfall allows the page to read the bytes, so it saves with the card's name
+    try {
+      const blob = await (await fetch(p.url)).blob(), file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+      const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
+    } catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  // mtgpics does not let other sites read its files: open the full image, where a long press saves it.
+  window.open(p.url, '_blank', 'noopener');
+  msg('The art opened in a new tab. Long-press it and choose Download image.');
+}
+
+// ---------- send to PC: one zip with the picks and the finished images ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
+function zip(files) {   // [{name, data: Uint8Array}] -> Blob; stored, no compression: images are compressed already
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, n, 4], [22, n, 4], [26, nm.length, 2], [28, 0, 2]]
+      .forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, n, 4], [24, n, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+      .forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    parts.push(lh, nm, f.data); central.push(ch, nm);
+    off += 30 + nm.length + n;
+  }
+  const size = central.reduce((s, x) => s + x.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]]
+    .forEach(([o, v, s]) => s === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+const EXTS = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+async function sendToPc() {
+  const d = D(), data = exportData(), files = [];
+  msg('Packing the zip');
+  for (const c of data.cards) {
+    const f = (d.done || {})[c.slug]; if (!f || !c.pick) continue;
+    const blob = await idbDo('readonly', s => s.get(fkey(c.slug))); if (!blob) continue;
+    c.finished = `finished/${c.slug}${EXTS[f.type] || '.png'}`;
+    files.push({ name: c.finished, data: new Uint8Array(await blob.arrayBuffer()) });
+  }
+  files.unshift({ name: 'picks.json', data: new TextEncoder().encode(JSON.stringify(data, null, 1)) });
+  const file = new File([zip(files)], `${deck}-proxy.zip`, { type: 'application/zip' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} for the PC` }); msg(`Shared ${file.name}: ${files.length - 1} finished images.`); return; } }
+  catch (err) { if (err && err.name === 'AbortError') { msg(''); return; } }
+  const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  msg(`Saved ${file.name} to Downloads, with ${files.length - 1} finished images. Upload it to Google Drive, then drag it onto fetch-art.bat on the PC.`);
 }
 
 // ---------- export and import ----------
@@ -549,6 +709,7 @@ $('form').onsubmit = async ev => {
 $('export').onclick = doExport;
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value = ''; };
+$('finFile').onchange = e => { const f = e.target.files[0]; if (f && addTarget) addFinished(addTarget, f); e.target.value = ''; };
 $('refresh').onclick = async () => {
   $('refresh').disabled = true;
   try { await buildDeck(deck, D().list, true); openDeck(deck); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
@@ -556,6 +717,7 @@ $('refresh').onclick = async () => {
 };
 $('del').onclick = async () => {
   if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
+  idbDo('readwrite', s => s.delete(IDBKeyRange.bound(deck + '/', deck + '/￿'))).catch(() => {});
   delete store.decks[deck]; persist(); deck = Object.keys(store.decks)[0] || null;
   if (deck) openDeck(deck); else { $('tools').hidden = true; renderChips(); renderWall(); }
 };
