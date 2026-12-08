@@ -114,6 +114,22 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 @media(max-width:600px){.zoom{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}.zoom .zt{font-size:15px}}
 .zt{display:flex;gap:10px;align-items:center;font:800 18px Rubik,sans-serif}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
+.fr{width:min(1240px,98vw)}
+.fr .fwrap{flex:1 1 auto;min-height:0;display:flex;gap:8px;margin:8px 0}
+.fr .frefs{flex:0 0 22%;display:flex;flex-direction:column;gap:8px;min-height:0}
+.fr .frefs img{width:100%;height:auto;max-height:calc(50% - 4px);object-fit:contain;border-radius:8px;flex:0 1 auto;min-height:0}
+.fr .fstage{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;border-radius:12px;touch-action:none;cursor:move;
+  background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2)}   /* checks: blank, ChatGPT paints it */
+.fr #fimg{position:absolute;width:auto;height:auto;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
+#fbox{position:absolute;outline:3px solid #ff3b3b;box-shadow:0 0 0 9999px #0007;pointer-events:none}
+#fbox.locked{outline-color:var(--G)}
+#fov{position:absolute;inset:0}
+#fov i{position:absolute;background:#000;opacity:.5;border-radius:6px;color:#fff;font:600 12px Inter,sans-serif;display:grid;place-items:center;overflow:hidden}
+.fr #ffacts{margin:0 0 8px;font-size:14px;flex:none}
+.fr .fctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;flex:none}
+.fr .fctl .tl{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.fr .fctl .tl input{width:20px;height:20px}
+.fr .fctl select{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px;font-size:15px}
+@media(max-width:700px){.fr .fwrap{flex-direction:column}.fr .frefs{flex:0 0 20%;flex-direction:row;justify-content:center}.fr .frefs img{width:auto;max-width:calc(50% - 4px);max-height:100%}}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
 dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
 dialog.form::backdrop{background:#07060ccc}
@@ -152,7 +168,7 @@ dialog.form textarea{height:38vh}
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><h3 id="stitle"></h3><label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label><label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label><button id="sclose">Done</button></div>
+    <div class="row1"><h3 id="stitle"></h3><label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label><label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label><button id="sframe">Frame</button><button id="sclose">Done</button></div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
@@ -164,6 +180,23 @@ dialog.form textarea{height:38vh}
   <div class="frame"><img id="zimg" alt=""></div>
   <p class="note" id="zfacts"></p>
   <div class="acts"><button id="zsize">Full size</button><button id="zsave">Download</button><button id="zprev">Prev</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
+</dialog>
+
+<dialog class="zoom fr" id="frame" aria-labelledby="ftitle">
+  <div class="zt"><span id="ftitle"></span></div>
+  <div class="fwrap">
+    <div class="frefs"><img id="fcard" alt="The printed card"><img id="fcrop" alt="The art as the card was printed"></div>
+    <div class="fstage" id="fstage"><img id="fimg" alt="" draggable="false"><div id="fbox"><div id="fov"><i id="fovt"></i><i id="fovx"></i></div></div></div>
+  </div>
+  <p class="note" id="ffacts"></p>
+  <div class="fctl">
+    <select id="fratio" aria-label="Card shape"></select>
+    <button id="fsmall">Box smaller</button><button id="fbig">Box bigger</button><button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button>
+    <label class="tl"><input type="checkbox" id="fover" checked> Card overlay</label>
+    <label class="tl"><input type="checkbox" id="ftl"> Textless</label>
+    <label class="tl"><input type="checkbox" id="flock"> Lock</label>
+    <button id="fdone">Close</button><button class="go" id="fnext">Lock and next</button>
+  </div>
 </dialog>
 
 <dialog class="form" id="dlg">
@@ -376,6 +409,7 @@ async function buildDeck(name, text, keepPicks) {
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
       const front = fi ? c.card_faces[0].name : nm;
       entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts,
+        chars: rulesChars((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''),   // sizes the text box in the framing view
         ...(fi ? { back_of: front } : {}), front, face: fi || 0 });
     }
   }
@@ -383,7 +417,7 @@ async function buildDeck(name, text, keepPicks) {
   entries.sort((a, b) => a.front.localeCompare(b.front) || a.face - b.face);
   const old = store.decks[name];
   // A rebuild keeps what the operator chose: picks, finished images and the per-card ticks.
-  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, ...Object.fromEntries(FLAGS.map(f => [f, old[f]])) } : { picks: {} };
+  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, frame: old.frame, ...Object.fromEntries(FLAGS.map(f => [f, old[f]])) } : { picks: {} };
   store.decks[name] = { v: 2, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
@@ -449,7 +483,7 @@ function renderChips() {
   const f = $('filters'); f.replaceChildren();
   if (!deck) return;
   const d = D(), n = k => d.entries.filter(e => laneOfEntry(d, e) === k).length;
-  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['gpt', `ChatGPT ${n('gpt')}`], ['upscale', `Upscale ${n('upscale')}`], ['ready', `Ready ${n('ready')}`], ['work', 'Work']]) {
+  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['gpt', `ChatGPT ${n('gpt')}`], ['upscale', `Upscale ${n('upscale')}`], ['ready', `Ready ${n('ready')}`], ['frame', `To frame ${d.entries.filter(e => needsFrame(d, e)).length}`], ['work', 'Work']]) {
     const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
     b.onclick = () => { filter = k; renderChips(); renderWall(); }; f.append(b);
   }
@@ -497,7 +531,7 @@ function renderWall() {
   const d = D();
   if (!d) { list.append(el('p', 'note', 'Press "+ New deck" and paste a decklist to start.')); return; }
   if (filter === 'work') { selecting = false; renderSel(); renderWork(); return; }
-  const show = e => filter === 'all' || (filter === 'open' ? !d.picks[e.slug] : filter === 'done' ? Boolean(d.picks[e.slug]) : laneOfEntry(d, e) === filter);
+  const show = e => filter === 'all' || (filter === 'open' ? !d.picks[e.slug] : filter === 'done' ? Boolean(d.picks[e.slug]) : filter === 'frame' ? needsFrame(d, e) : laneOfEntry(d, e) === filter);
   shownSlugs = d.entries.filter(e => show(e) && d.picks[e.slug]).map(e => e.slug);
   renderSel();
   for (const [title, group] of [['Cards', d.entries.filter(e => e.kind === 'card')], ['Tokens and extras', d.entries.filter(e => e.kind !== 'card')]]) {
@@ -518,7 +552,7 @@ function slot(e) {
   if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
   b.append(el('span', 'badge', on ? '✓' : p ? LANES[lane] : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
   b.onclick = () => {
-    if (!selecting) { openSheet(e); return; }
+    if (!selecting) { if (filter === 'frame') openFrame(e); else openSheet(e); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
     if (on) sel.delete(e.slug); else sel.add(e.slug);
     mq = []; renderWall();
@@ -558,6 +592,7 @@ function renderSheet(keepScroll) {
   });
   if (e.opts.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, e.opts.length - shown)} more of ${e.opts.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
   if (keepScroll) $('sheet').scrollTop = y;
+  frameButton();
 }
 function tile(o, n, t, pick) {
   const s = info(o);
@@ -640,7 +675,11 @@ async function addFinished(slug, file) {
 // ---------- work view: what goes to ChatGPT, what the PC upscales ----------
 const laneOf = p => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= 1500 ? 'ready' : 'upscale';   // same rule as proxy.py
 // A finished ChatGPT image goes to upscaling, as in the Work view.
-const laneOfEntry = (d, e) => { const p = d.picks[e.slug]; return !p ? null : (d.done || {})[e.slug] ? 'upscale' : laneOf(p); };
+// A locked frame decides the lane: inside the art it is a crop (no ChatGPT), hanging off it needs ChatGPT.
+const laneOfEntry = (d, e) => {
+  const p = d.picks[e.slug]; if (!p) return null; if ((d.done || {})[e.slug]) return 'upscale';
+  const f = frameOf(d, e); return f && f.lock ? (hangs(f, p) ? 'gpt' : f.w >= 1500 ? 'ready' : 'upscale') : laneOf(p);
+};
 const LANES = { gpt: 'GPT', upscale: 'UP', ready: 'OK' };
 let addTarget = null;
 function renderWork() {
@@ -790,7 +829,7 @@ async function sendToPc() {
 function exportData() {
   const d = D();
   return { schema: 'mtg-proxy-picks/v1', deck, exported: new Date().toLocaleString(),
-    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null, ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
+    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null, frame: frameOf(d, e), ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
   const d = D(); const open = d.entries.filter(e => !d.picks[e.slug]).length;
@@ -808,7 +847,133 @@ async function doImport(file) {
   if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
   let n = 0; for (const c of data.cards) if (c.pick && d.entries.some(e => e.slug === c.slug)) { d.picks[c.slug] = c.pick; n++; }
   for (const c of data.cards) for (const f of FLAGS) if (c[f] && d.entries.some(e => e.slug === c.slug)) (d[f] = d[f] || {})[c.slug] = true;
+  for (const c of data.cards) if (c.frame && d.entries.some(e => e.slug === c.slug)) (d.frame = d.frame || {})[c.slug] = c.frame;
   persist(); openDeck(data.deck); msg(`Imported ${n} picks.`);
+}
+
+// ---------- framing: the operator sets where the card's frame sits on the picked art ----------
+// A frame is { k: pick key, r: shape, x, y, w, lock } in the art's own pixels. It may hang off the art: only the
+// part that hangs off is generated; a frame inside the art is a plain crop. The zones are the ones
+// scripts/card_zones.py measured on finished Proxyshop cards (fractions of the card's height).
+const RATIOS = { std: [5 / 7, '5:7 card'], tall: [5 / 12, 'Tall 5:12: Saga, Class, Case'], wide: [2.9, 'Wide 2.9:1: Battle, Room'] };
+const rulesChars = t => t.replace(/ ?\([^)]*\)/g, '').replace(/\{[^}]+\}/g, '@').trim().length;   // no reminder text; a mana symbol is one character
+const textTop = n => n <= 130 ? 0.681 : n <= 160 ? 0.635 : n <= 175 ? 0.593 : 0.552;
+function frameOf(d, e) { const p = d.picks[e.slug], f = (d.frame || {})[e.slug]; return p && f && f.k === p.k && RATIOS[f.r] ? f : null; }
+function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
+function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
+function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !(d.done || {})[e.slug] && !(f && f.lock) && !fits(p)); }
+let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x, y, w, lock, s, ox, oy }
+const frH = () => fr.w / RATIOS[fr.r][0];
+function frDefault() { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.ih * R : fr.iw; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; }   // the largest crop, centred
+function frFit() {   // scale the view so the whole art and the whole box show
+  const st = $('fstage'), h = frH();
+  const x0 = Math.min(0, fr.x), y0 = Math.min(0, fr.y), x1 = Math.max(fr.iw, fr.x + fr.w), y1 = Math.max(fr.ih, fr.y + h);
+  fr.s = Math.min(st.clientWidth / (x1 - x0), st.clientHeight / (y1 - y0)) * 0.94;
+  fr.ox = (st.clientWidth - (x1 - x0) * fr.s) / 2 - x0 * fr.s; fr.oy = (st.clientHeight - (y1 - y0) * fr.s) / 2 - y0 * fr.s;
+  frDraw();
+}
+function frDraw() {
+  const h = frH(), px = v => v + 'px', d = D();
+  Object.assign($('fimg').style, { left: px(fr.ox), top: px(fr.oy), width: px(fr.iw * fr.s), height: px(fr.ih * fr.s) });
+  Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
+  $('fbox').classList.toggle('locked', fr.lock);
+  const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
+  if (ov) {   // the faux card: title bar (a legend's crown starts higher) and the text box this card's rules text gets
+    const tl = $('ftl').checked, top = tl ? 0.832 : textTop(fr.e.chars == null ? 131 : fr.e.chars), t0 = /Legendary/.test(fr.e.type) ? 0.052 : 0.072;
+    Object.assign($('fovt').style, { top: t0 * 100 + '%', height: (0.135 - t0) * 100 + '%', left: '9%', right: '9%' });
+    Object.assign($('fovx').style, { top: top * 100 + '%', height: (0.898 - top) * 100 + '%', left: '10.5%', right: '10.5%' });
+    $('fovt').textContent = 'Title'; $('fovx').textContent = tl ? 'Type line' : 'Type line and text box';
+  }
+  const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
+  $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
+    + ` Frame ${W} x ${Math.round(h)} px, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= 1500 ? ', ready as it is.' : ', upscaled on the PC.'}`
+    + (sides.length && fr.r !== 'std' ? ' ChatGPT cannot make this shape yet.' : '') + (fr.lock ? ' Locked.' : '')
+    + ` ${d.entries.filter(e => needsFrame(d, e)).length} cards left to frame.`;
+}
+function frSave() { clearTimeout(frTimer); frTimer = null; const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
+function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
+function frZoom(m) {
+  if (!fr || fr.lock) return;
+  const cx = fr.x + fr.w / 2, cy = fr.y + frH() / 2;
+  fr.w = Math.min(Math.max(fr.w * m, 40), (fr.iw + fr.ih) * 6); fr.x = cx - fr.w / 2; fr.y = cy - frH() / 2;
+  frFit(); frSaveSoon();
+}
+function openFrame(e) {
+  const d = D(), p = d.picks[e.slug];
+  if (!p || !p.w) { msg(`Pick an art for ${e.name} first.`); return; }
+  if (fr && frTimer) frSave();
+  const o = e.opts.find(x => x.k === p.k), f = frameOf(d, e);
+  fr = { e, p, iw: p.w, ih: p.h, r: /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std', lock: false, ...(f || {}) };
+  if (!f) frDefault();
+  $('ftitle').textContent = `Frame: ${e.back_of ? `${e.name} (back of ${e.back_of})` : e.name}`;
+  $('fimg').src = p.url;
+  $('fcard').src = o ? `https://cards.scryfall.io/normal/${o.back ? 'back' : 'front'}/${o.id[0]}/${o.id[1]}/${o.id}.jpg` : '';
+  $('fcrop').src = o ? cropUrl(o) : '';
+  $('fratio').value = fr.r; $('flock').checked = fr.lock; $('ftl').checked = !!(d.textless || {})[e.slug];
+  if (!$('frame').open) $('frame').showModal();
+  requestAnimationFrame(frFit);
+  if (e.chars == null) {   // a deck built before the page kept each card's text length
+    const want = fr;
+    sf(`${API}/cards/${p.set.toLowerCase()}/${p.num}`).then(c => { const face = (c.card_faces || [])[e.face] || c; e.chars = rulesChars(face.oracle_text == null ? c.oracle_text || '' : face.oracle_text); if (fr === want) frDraw(); }).catch(() => {});
+  }
+}
+function frameButton() {   // the sheet's Frame button: hidden until there is a pick, "Framed" once locked
+  if (!cur) return;
+  const d = D(), p = d.picks[cur.slug], f = frameOf(d, cur);
+  $('sframe').hidden = !(p && p.w); $('sframe').textContent = f && f.lock ? 'Framed ✓' : 'Frame';
+}
+function closeFrame() { if (fr && frTimer) frSave(); fr = null; if ($('frame').open) $('frame').close(); if (cur) renderSheet(true); else { renderChips(); renderWall(); } }
+{
+  const st = $('fstage'), pts = new Map(); let drag = null;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  const grab = (x, y) => { drag = { x: fr.x, y: fr.y, w: fr.w, px: x, py: y, dist: pts.size === 2 ? dist() : 0 }; };
+  st.onpointerdown = ev => { if (!fr || fr.lock) return; st.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); grab(ev.clientX, ev.clientY); };
+  st.onpointermove = ev => {
+    if (!drag || !pts.has(ev.pointerId)) return;
+    pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (pts.size === 2 && drag.dist) {   // pinch: resize about the box's centre
+      const cx = drag.x + drag.w / 2, cy = drag.y + drag.w / RATIOS[fr.r][0] / 2;
+      fr.w = Math.max(40, drag.w * dist() / drag.dist); fr.x = cx - fr.w / 2; fr.y = cy - frH() / 2;
+    } else if (pts.size === 1) { fr.x = drag.x + (ev.clientX - drag.px) / fr.s; fr.y = drag.y + (ev.clientY - drag.py) / fr.s; }
+    frDraw();
+  };
+  st.onpointerup = st.onpointercancel = ev => {
+    if (!pts.delete(ev.pointerId) || !fr) return;
+    if (pts.size) { const [x, y] = [...pts.values()][0]; grab(x, y); return; }
+    drag = null; frFit(); frSaveSoon();
+  };
+  st.addEventListener('wheel', ev => { ev.preventDefault(); frZoom(ev.deltaY < 0 ? 1.05 : 1 / 1.05); }, { passive: false });
+  for (const [k, [, label]] of Object.entries(RATIOS)) { const o = el('option', '', label); o.value = k; $('fratio').append(o); }
+  $('fratio').onchange = ev => { if (fr.lock) { ev.target.value = fr.r; return; } fr.r = ev.target.value; frDefault(); frFit(); frSave(); };
+  $('fsmall').onclick = () => frZoom(1 / 1.08);
+  $('fbig').onclick = () => frZoom(1.08);
+  $('freset').onclick = () => { if (fr.lock) return; frDefault(); frFit(); frSave(); };
+  $('fwhole').onclick = () => {
+    if (fr.lock) return;
+    const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.iw : fr.ih * R; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2;
+    frFit(); frSave();
+  };
+  // PC keys: arrows move the box (Shift for big steps), + and - resize, Enter locks and goes to the next card.
+  $('frame').addEventListener('keydown', ev => {
+    if (!fr || /SELECT|INPUT|BUTTON/.test(ev.target.tagName) && ev.key === 'Enter') return;
+    const k = ev.key, step = (ev.shiftKey ? 60 : 8) / fr.s, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (mv) { ev.preventDefault(); if (fr.lock) return; fr.x += mv[0] * step; fr.y += mv[1] * step; frDraw(); frSaveSoon(); }
+    else if (k === '+' || k === '=') { ev.preventDefault(); frZoom(1.04); }
+    else if (k === '-' || k === '_') { ev.preventDefault(); frZoom(1 / 1.04); }
+    else if (k === 'Enter') { ev.preventDefault(); $('fnext').click(); }
+  });
+  $('fover').onchange = frDraw;
+  $('ftl').onchange = ev => { const d = D(); d.textless = d.textless || {}; if (ev.target.checked) d.textless[fr.e.slug] = true; else delete d.textless[fr.e.slug]; $('stextless').checked = ev.target.checked; persist(); frDraw(); };
+  $('flock').onchange = ev => { fr.lock = ev.target.checked; frSave(); frDraw(); };
+  $('fdone').onclick = closeFrame;
+  $('fnext').onclick = () => {
+    const d = D(), i = d.entries.indexOf(fr.e);
+    fr.lock = true; frSave();
+    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => needsFrame(d, e));
+    if (next) openFrame(next); else { closeFrame(); msg('Every picked card that needs a frame has one.'); }
+  };
+  $('frame').addEventListener('cancel', ev => { ev.preventDefault(); closeFrame(); });   // Esc
+  window.addEventListener('resize', () => { if (fr) frFit(); });
 }
 
 // ---------- sync: decks, picks and ticks in one secret gist, so the phone and the PC share every deck ----------
@@ -818,7 +983,8 @@ const SYNC_KEY = 'mtgpp:sync', GIST_FILE = 'mtg-proxy-picker.json';
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch {}
 let syncState = 'Sync on', syncing = false, syncAgain = false, syncTimer = null;
 const saveSync = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {} };
-const shared = d => ({ list: d.list, picks: d.picks, updated: d.updated || 0, ...Object.fromEntries(FLAGS.map(f => [f, d[f] || {}])) });
+const SHARED = [...FLAGS, 'frame'];   // per-card records that travel with the picks
+const shared = d => ({ list: d.list, picks: d.picks, updated: d.updated || 0, ...Object.fromEntries(SHARED.map(f => [f, d[f] || {}])) });
 async function gh(path, opts = {}) {
   const r = await fetch('https://api.github.com' + path, { ...opts, cache: 'no-store',
     headers: { Authorization: `Bearer ${sync.token}`, Accept: 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
@@ -855,14 +1021,15 @@ async function syncNow() {
       if (R && (!L || R.updated > (L.updated || 0))) {   // newer elsewhere: take it
         quiet = true;
         try { if (!L || L.list !== R.list) await buildDeck(n, R.list, true); } finally { quiet = false; }
-        Object.assign(store.decks[n], { picks: R.picks, updated: R.updated }, Object.fromEntries(FLAGS.map(f => [f, R[f] || {}])));
+        Object.assign(store.decks[n], { picks: R.picks, updated: R.updated }, Object.fromEntries(SHARED.map(f => [f, R[f] || {}])));
       } else if (L && (!R || (L.updated || 0) > R.updated)) { r.decks[n] = shared(L); push = true; }   // newer here: send it
     }
     if (push) await gh(`/gists/${sync.gist}`, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(r) } } }) });
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {}
     syncState = `Synced ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   } catch (err) {
-    syncState = 'Sync failed'; msg(`Sync stopped: ${err.message}. Your changes are safe on this device; the page tries again on the next change.`, true);
+    syncState = 'Sync failed'; msg(`Sync stopped: ${err.message}. Your changes are safe on this device; the page tries again in a minute.`, true);
+    clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 60000);
   } finally {
     syncing = false;
     if (!deck || !store.decks[deck]) { const f = Object.keys(store.decks)[0]; if (f) openDeck(f); else { deck = null; $('tools').hidden = true; } }
@@ -870,13 +1037,20 @@ async function syncNow() {
     if (syncAgain) { syncAgain = false; syncSoon(); }
   }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });   // back from the other device
+// Save before Android or the browser puts the page away; pull when it comes back, when the network returns, and
+// once a minute while it is open, so the phone and the PC stay in step.
+function flushAll() { if (fr && frTimer) frSave(); if (sync.token && syncTimer) { clearTimeout(syncTimer); syncTimer = null; syncNow(); } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); else syncNow(); });
+window.addEventListener('pagehide', flushAll);
+window.addEventListener('online', () => syncNow());
+setInterval(() => { if (document.visibilityState === 'visible' && !fr && !syncTimer) syncNow(); }, 60000);
 
 // ---------- confirm dialog ----------
 function ask(text) { return new Promise(res => { $('askText').textContent = text; $('askYes').onclick = () => { $('ask').close(); res(true); }; $('askNo').onclick = () => { $('ask').close(); res(false); }; $('ask').showModal(); }); }
 
 // ---------- events ----------
 $('sclose').onclick = closeSheet;
+$('sframe').onclick = () => openFrame(cur);
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
