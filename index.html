@@ -9,7 +9,7 @@
 /* A binder page of card sleeves, tinted by mana colour until the art goes in.
    Night-ink ground, the five mana colours at full strength, tier shapes: gold diamond, blue circle,
    orange triangle, grey square. Rubik for display, Inter for text. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Rubik:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=Rubik:wght@700;800&display=swap');
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f1fb,#141221);--panel:light-dark(#ffffff,#201d33);--panel2:light-dark(#ece7f8,#2a2643);
 --ink:light-dark(#1d1a2b,#f3f0ff);--mute:light-dark(#655f80,#a9a3c7);--line:light-dark(#dcd5ef,#363152);
@@ -163,7 +163,22 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .fr .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fr .fctl button,.fr .fctl select{min-height:44px}
 .fr .fctl select{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
-@media(max-width:700px){.fr .fwrap{height:62vh}.fopts{flex-direction:row;flex-wrap:wrap}}
+/* Level 2 preview: the finished card, cut at the cut line (2964 x 4140 of the 3264 x 4440 canvas), redrawn on every change.
+   Sizes inside are cqw of the cut card's width; Beleren and Plantin load only on localhost (their licences), see pvFonts. */
+#fprev{flex:none;height:100%;aspect-ratio:2964/4140;position:relative;overflow:hidden;border-radius:5.06%/3.62%;container-type:inline-size;cursor:zoom-in;
+  background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2);--pvn:PxBel,'Crimson Pro',serif;--pvr:PxPlan,'Crimson Pro',serif}
+#fprev.big{position:fixed;inset:0;margin:auto;height:94dvh;max-width:96vw;z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
+#fprev>img{position:absolute;max-width:none;pointer-events:none}
+#fprev svg{position:absolute;inset:0;width:100%;height:100%}
+#fprev .t{position:absolute;color:#fff;display:flex;align-items:center;white-space:nowrap;text-shadow:0 0 .3cqw #000}
+#fprev .nm{font:600 5.4cqw/1 var(--pvn)}#fprev .ty{font:600 4.2cqw/1 var(--pvn)}#fprev .pt{font:600 4.6cqw/1 var(--pvn);justify-content:center}
+#fprev .mc{justify-content:flex-end;gap:.25cqw}#fprev .mc img{height:4.2cqw}
+#fprev .rt{position:absolute;color:#fff;font-family:var(--pvr);line-height:1.08;padding:.9cqw 1.4cqw;box-sizing:border-box;overflow:hidden;text-shadow:0 0 .3cqw #000}
+#fprev .rt p{margin:0 0 .35em}#fprev .rt .pvs1{float:right;width:0;height:calc(100% - 4.8cqw)}#fprev .rt .pvs2{float:right;clear:right;width:19%;height:4.8cqw}   /* keeps text off the P/T box */#fprev .rt img{height:.82em;vertical-align:-.08em;margin:0 .03em}
+/* Phone: the stage, then the preview beside the zoom and nudge buttons, so the card shows while the box moves */
+@media(max-width:700px){.fr{display:grid;grid-template-columns:auto 1fr;column-gap:12px}.fr>*,.fr .fpad>*{grid-column:1/-1}.fr .fwrap,.fr .fpad{display:contents}
+  .fr .fstage{grid-column:1/-1;height:44vh;margin:8px 0}#fprev{grid-column:1;grid-row:span 2;height:260px;align-self:start}.fr .fzoom{grid-column:2;flex-direction:row}.fr .fnudge{grid-column:2}
+  .fr .fref{grid-column:1;justify-self:start;margin-top:10px}.fr .fopts{grid-column:2;margin-top:10px;flex-direction:column}}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
 dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
 dialog.form::backdrop{background:#07060ccc}
@@ -212,6 +227,7 @@ dialog.form textarea{height:38vh}
     <p class="note" id="ffacts"></p>
     <div class="fwrap">
       <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the nudge buttons below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
+      <div id="fprev" role="button" tabindex="0" aria-label="Preview of the finished card: tap to enlarge"></div>
     </div>
     <div class="fpad">
       <div class="fzoom"><button id="fin" aria-label="Zoom in: smaller box">+</button><button id="fout" aria-label="Zoom out: bigger box">−</button></div>
@@ -966,6 +982,7 @@ function frDraw() {
     $('fov').innerHTML = frameSVG({ top: cardTextTop(d, e), textless: tl, legend: /Legendary/.test(e.type),
       pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
+  pvDraw();
   const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
   $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
     + ` Frame ${W} x ${Math.round(h)} px, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= 1500 ? ', ready as it is.' : ', upscaled on the PC.'}`
@@ -1018,6 +1035,92 @@ function frameButton() {   // the header's jump to the frame panel: hidden until
   $('sframe').hidden = !(p && p.w); $('sframe').textContent = f && f.lock ? 'Framed ✓ ↓' : 'Frame ↓';
 }
 function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
+
+// ---------- level 2 preview: the finished card as Proxyshop will print it, redrawn on every nudge, zoom and button ----------
+// Drawn from the same FRAME fractions as frameSVG. The card's text comes from Scryfall once per printing (pvCards).
+// ponytail: no flavor text, no italic ability words, and the rules text only shrinks to fit (Proxyshop also
+// reflows around the P/T box); compare with a Proxyshop render if a card looks off.
+const pvCards = new Map();   // 'set/num' -> Scryfall card, or 'wait' while it loads
+let pvKey = '';               // what the preview's frame was last built for: rebuilt only when this changes
+const PV_COL = { W: '#e9dfb8', U: '#2a7fd0', B: '#5a5160', R: '#d0432f', G: '#1f8a4c', gold: '#c9a83e', grey: '#9a9ea6' };
+const pvEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pvSyms = t => pvEsc(t).replace(/\{([^}]+)\}/g, (m, s) => `<img alt="${s}" src="https://svgs.scryfall.io/card-symbols/${encodeURIComponent(s.replace(/\//g, ''))}.svg">`);
+function pvFace(e, c) {   // the face this entry prints: a card with a picture per face prints each face as its own card
+  const f = splitFaces(c) ? c.card_faces[e.face] : null, g = k => f ? f[k] : c[k] != null ? c[k] : (c.card_faces || []).map(x => x[k]).filter(Boolean).join(k === 'oracle_text' ? '\n' : ' // ');
+  const colors = (f && f.colors) || c.colors || [];
+  return { name: g('name'), mana: g('mana_cost') || '', type: g('type_line') || '', text: g('oracle_text') || '', pt: g('power') != null ? `${g('power')}/${g('toughness')}` : g('loyalty') || g('defense') || '',
+    colors: colors.length ? colors : /Land/.test(g('type_line') || '') ? c.color_identity || [] : [] };
+}
+function pvFrame(e, c, tl, dfc) {
+  const top = cardTextTop(D(), e), F = pvFace(e, c), X = v => v * 3264, Y = v => v * 4440;
+  const cols = F.colors.length > 2 ? [PV_COL.gold] : F.colors.length ? F.colors.map(k => PV_COL[k]) : [PV_COL.grey];
+  const ptFill = F.colors.length > 1 ? PV_COL.gold : cols[0];
+  const bar = (x0, y0, x1, y1, r) => `<rect x="${X(x0)}" y="${Y(y0)}" width="${X(x1 - x0)}" height="${Y(y1 - y0)}" rx="${r}" fill="#000" fill-opacity=".55" stroke="url(#pvg)" stroke-width="20"/>`;
+  const poly = (pts, fill) => `<path d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="${fill}" stroke="#000" stroke-width="8"/>`;
+  // text boxes: positions in % of the cut card (it starts 150 canvas px in on every side)
+  const box = (x0, y0, x1, y1) => `left:${(X(x0) - 150) / 29.64}%;top:${(Y(y0) - 150) / 41.4}%;width:${X(x1 - x0) / 29.64}%;height:${Y(y1 - y0) / 41.4}%`;
+  const s = [`<defs><linearGradient id="pvg" gradientUnits="userSpaceOnUse" x1="300" x2="2964">${cols.map((k, i) => `<stop offset="${cols.length > 1 ? i / (cols.length - 1) : 0}" stop-color="${k}"/>`).join('')}</linearGradient></defs>`];
+  if (/Legendary/.test(F.type)) {   // the crown, the same outline as frameSVG's
+    const half = [[0.073, 0.146], [0.073, 0.060], [0.08, 0.0565], [0.095, 0.058], [0.14, 0.069], [0.19, 0.072], [0.21, 0.055], [0.25, 0.066], [0.30, 0.0715], [0.38, 0.070], [0.42, 0.058], [0.45, 0.0525]];
+    s.push(poly([...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])], 'url(#pvg)'));
+  }
+  s.push(bar(0.0898, 0.0705, 0.9102, 0.138, 48));
+  if (dfc) s.push(poly([[0.0675, 0.104], [0.085, 0.080], [0.11, 0.0705], [0.15, 0.0705], [0.15, 0.138], [0.11, 0.138], [0.085, 0.128]], 'url(#pvg)'));
+  s.push(bar(0.0905, top - 0.0015, 0.9095, top + 0.0655, 48));
+  if (!tl) s.push(`<rect x="${X(0.103)}" y="${Y(top + 0.0597)}" width="${X(0.794)}" height="${Y(0.9015 - top - 0.0597)}" rx="10" fill="#000" fill-opacity=".55" stroke="url(#pvg)" stroke-width="10"/>`);
+  const ptBox = tl ? [0.759, 0.838, 0.910, 0.894] : [0.753, 0.8635, 0.905, 0.917], oc = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]; };
+  if (F.pt) s.push(poly(oc(...ptBox), ptFill));
+  const other = dfc && D().entries.find(x => x !== e && x.front === e.front);
+  if (other) s.push(`<path d="M${[[0.073, 0.881], [0.09, 0.862], [0.455, 0.862], [0.476, 0.881], [0.455, 0.9007], [0.09, 0.9007]].map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="#000" fill-opacity=".7" stroke="url(#pvg)" stroke-width="10"/>`);
+  const paras = F.text.split('\n').map(l => l.replace(/ ?\([^)]*\)/g, '').trim()).filter(Boolean);
+  return `<img id="pvart" alt=""><svg viewBox="150 150 2964 4140" aria-hidden="true">${s.join('')}</svg>`
+    + `<div class="t nm" style="${box(dfc ? 0.165 : 0.115, 0.0705, 0.75, 0.138)}">${pvEsc(F.name)}</div>`
+    + `<div class="t mc" style="${box(0.5, 0.0705, 0.888, 0.138)}">${pvSyms(F.mana)}</div>`
+    + `<div class="t ty" style="${box(0.115, top - 0.0015, 0.9, top + 0.0655)}">${pvEsc(F.type)}</div>`
+    + (tl ? '' : `<div class="rt" id="pvrt" style="${box(0.103, top + 0.0597 + 0.006, 0.897, 0.9015)}">${F.pt ? '<i class="pvs1"></i><i class="pvs2"></i>' : ''}${paras.map(p => `<p>${pvSyms(p)}</p>`).join('')}</div>`)
+    + (F.pt ? `<div class="t pt" style="${box(...ptBox)}">${pvEsc(F.pt)}</div>` : '')
+    + (other ? `<div class="t ty" style="${box(0.10, 0.862, 0.45, 0.9007)};font-size:2.9cqw">${pvEsc(other.name)}</div>` : '');
+}
+function pvFit() {   // shrink the rules text until it fits its box; false while the preview has no size yet
+  const rt = $('pvrt'); if (!rt) return true;
+  if (!rt.clientHeight) return false;
+  let size = 5.2;   // cqw: Proxyshop's size for a short text (Godo's render)
+  rt.style.fontSize = size + 'cqw';
+  while (rt.scrollHeight > rt.clientHeight + 1 && size > 1.6) { size *= 0.95; rt.style.fontSize = size + 'cqw'; }
+  return true;
+}
+function pvDraw() {
+  const pv = $('fprev'), e = fr.e, p = fr.p, d = D();
+  pv.hidden = fr.r !== 'std';   // ponytail: tall and wide cards have their own Proxyshop frames; preview only the 5:7 card
+  if (pv.hidden) return;
+  const id = `${p.set}/${p.num}`.toLowerCase(), c = pvCards.get(id);
+  if (!c) {
+    pvCards.set(id, 'wait');
+    sf(`${API}/cards/${id}`).then(card => { pvCards.set(id, card); if (fr && fr.e === e) frDraw(); }).catch(() => pvCards.delete(id));
+  }
+  const tl = !!(d.textless || {})[e.slug], dfc = Boolean(e.back_of || d.entries.some(x => x.back_of === e.name));
+  const key = [e.slug, p.k, tl, typeof c === 'object'].join('|');
+  if (key !== pvKey) {
+    pv.innerHTML = typeof c === 'object' ? pvFrame(e, c, tl, dfc) : '<img id="pvart" alt="">';
+    pvKey = pvFit() ? key : '';
+  }
+  // the art: the frame box fills the art area Proxyshop uses (canvas .030 to .970 across, .020 down)
+  const k = 0.94 * 3264 / fr.w, img = $('pvart');
+  if (img.getAttribute('src') !== p.url) img.src = p.url;
+  Object.assign(img.style, { left: (0.030 * 3264 - fr.x * k - 150) / 29.64 + '%', top: (0.020 * 4440 - fr.y * k - 150) / 41.4 + '%',
+    width: fr.iw * k / 29.64 + '%', height: fr.ih * k / 41.4 + '%' });
+}
+{   // Beleren and Plantin are not free to serve from the public page: on localhost they load from proxy/picker/fonts,
+    // a junction to Proxyshop's fonts folder that is never deployed. Everywhere else Crimson Pro stands in.
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const st = document.createElement('style');
+    st.textContent = `@font-face{font-family:PxBel;src:url(fonts/BelerenProxy-Bold.ttf)}@font-face{font-family:PxPlan;src:url(fonts/PlantinMTProRg.TTF)}@font-face{font-family:PxPlan;font-style:italic;src:url(fonts/PlantinMTProRgIt.TTF)}`;
+    document.head.append(st);
+    document.fonts.addEventListener('loadingdone', () => { pvKey = ''; if (fr) frDraw(); });   // refit once the real fonts are in
+  }
+  $('fprev').onclick = () => { $('fprev').classList.toggle('big'); pvKey = ''; if (fr) frDraw(); };
+  $('fprev').onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); $('fprev').click(); } };
+}
 const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 {
   // + zooms in (the box gets 3% smaller, so less art shows), − zooms out; holding repeats, and the repeat speeds up.
