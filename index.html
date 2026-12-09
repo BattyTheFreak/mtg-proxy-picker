@@ -898,7 +898,7 @@ async function sendToPc() {
 // ---------- export and import ----------
 function exportData() {
   const d = D();
-  return { schema: 'mtg-proxy-picks/v1', deck, exported: new Date().toLocaleString(),
+  return { schema: 'mtg-proxy-picks/v1', deck, list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
     cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null, frame: frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
@@ -913,6 +913,7 @@ async function doExport() {
 async function doImport(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { msg('That file is not a picks file.', true); return; }
   if (!data || data.schema !== 'mtg-proxy-picks/v1' || !Array.isArray(data.cards)) { msg('That file is not a picks file.', true); return; }
+  if (!store.decks[data.deck] && typeof data.list === 'string') { msg(`Building ${data.deck} from the file's decklist...`); try { await buildDeck(data.deck, data.list); } catch (err) { msg(`Could not build ${data.deck}: ${err.message}`, true); return; } }
   const d = store.decks[data.deck];
   if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
   let n = 0; for (const c of data.cards) if (c.pick && d.entries.some(e => e.slug === c.slug)) { d.picks[c.slug] = c.pick; n++; }
