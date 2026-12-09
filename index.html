@@ -209,7 +209,7 @@ dialog.form textarea{height:38vh}
     <button id="export">Export picks</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
-    <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal art whole and centred between the title bar and the text box, full art whole and centred on the card">Frame all by rule</button>
+    <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal and extended art whole between the title bar and the type line, shrunk to fit, full art whole and centred on the card">Frame all by rule</button>
     <button id="del">Delete deck</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
     <input type="file" id="finFile" accept="image/*" hidden>
@@ -244,7 +244,7 @@ dialog.form textarea{height:38vh}
     </div>
     <div class="fctl">
       <select id="fratio" aria-label="Card shape"></select>
-      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button><button class="go" id="fband" title="Whole art, set so the art's middle sits midway between the title bar and the text box">Whole art, centred</button>
+      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button><button class="go" id="fband" title="The rule: normal and extended art whole between the title bar and the type line, shrunk to fit; full art whole and centred on the card">Whole art, centred</button>
     </div>
   </section>
   <section class="cctl" id="cctl" aria-label="This card">
@@ -977,13 +977,26 @@ let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x
 const frH = () => fr.w / RATIOS[fr.r][0];
 const ratioOf = e => /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std';
 // The whole art inside the box, its middle at `mid` (a fraction of the box height) as far as the art stays inside.
-function wholeBox(iw, ih, r, mid = 0.5) {
-  const R = RATIOS[r][0], w = iw / ih > R ? iw : ih * R, h = w / R;
+// `gap`: the art takes at most this fraction of the box height (the box grows; ChatGPT paints the sides).
+function wholeBox(iw, ih, r, mid = 0.5, gap = 1) {
+  const R = RATIOS[r][0], w = Math.max(iw / ih > R ? iw : ih * R, ih / gap * R), h = w / R;
   return { w, x: (iw - w) / 2, y: Math.min(0, Math.max(ih - h, ih / 2 - mid * h)) };
 }
-// Midway between the title bar and this card's text box, as a fraction of the 5:7 box.
-const bandMid = (d, e) => ((TITLE_BOTTOM - ART_T) / ART_H + (cardTextTop(d, e) - ART_T) / ART_H) / 2;
-console.assert((() => { const a = wholeBox(1000, 700, 'std'), b = wholeBox(1000, 700, 'std', 0.3); return a.w === 1000 && Math.round(a.y) === -350 && Math.round(b.y) === -70; })(), 'wholeBox');
+// The gap between the title bar's bottom and this card's type line, as fractions of the 5:7 box.
+const bandOf = (d, e) => [(TITLE_BOTTOM - ART_T) / ART_H, (cardTextTop(d, e) - ART_T) / ART_H];
+// The rule (operator, 2026-12-09): art wider than 1.1 to 1 (normal and extended) sits whole in the gap, centred,
+// shrunk until it fits; full art (taller, or near card shape) sits whole and centred on the card. Tall and wide
+// frames (Saga, Battle) centre on the card.
+function ruleBox(d, e, p, r) {
+  if (r !== 'std' || p.w / p.h < 1.1) return wholeBox(p.w, p.h, r);
+  const [t, b] = bandOf(d, e);
+  return wholeBox(p.w, p.h, r, (t + b) / 2, b - t);
+}
+console.assert((() => {
+  const a = wholeBox(1000, 700, 'std'), b = wholeBox(1000, 700, 'std', 0.3), g = wholeBox(1000, 800, 'std', 0.4, 0.5);
+  const gh = g.w / (5 / 7), top = -g.y / gh, bot = (800 - g.y) / gh;
+  return a.w === 1000 && Math.round(a.y) === -350 && Math.round(b.y) === -70 && Math.abs(bot - top - 0.5) < 1e-9 && Math.abs((top + bot) / 2 - 0.4) < 1e-9 && g.x < 0;
+})(), 'wholeBox');
 function frDefault() { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.ih * R : fr.iw; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; }   // the largest crop, centred
 function frFit() {   // scale the view so the whole art and the whole box show
   const st = $('fstage'), h = frH();
@@ -1195,7 +1208,7 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   // The whole art always stays inside the box, so art taller than the gap stays as close to centred as it can.
   $('fband').onclick = () => {
     if (fr.lock) return;
-    Object.assign(fr, wholeBox(fr.iw, fr.ih, fr.r, fr.r === 'std' ? bandMid(D(), fr.e) : 0.5));
+    Object.assign(fr, ruleBox(D(), fr.e, fr.p, fr.r));
     frFit(); frSave();
   };
   // Nudge: 2 screen pixels a tap, repeating while held; with Snap ticked it snaps the way it moved.
@@ -1306,7 +1319,14 @@ $('snote').oninput = ev => { const d = D(), v = ev.target.value; d.notes = d.not
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
-for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug]; persist(); if (fr) frDraw(); };
+for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug];
+  // Textless moves the type line, so an unlocked frame is set by the rule again (a locked one stays).
+  const p = d.picks[cur.slug], fo = frameOf(d, cur);
+  if (f === 'textless' && p && p.w && fo && !fo.lock) {
+    Object.assign(fo, Object.fromEntries(Object.entries(ruleBox(d, cur, p, fo.r)).map(([k, v]) => [k, Math.round(v)])));
+    if (fr && fr.e === cur) { Object.assign(fr, ruleBox(d, cur, p, fr.r)); frFit(); }
+  }
+  persist(); if (fr) frDraw(); };
 $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
@@ -1337,8 +1357,7 @@ $('refresh').onclick = async () => {
 };
 // The quick route (operator, 2026-12-09): no hand framing. Every pick still on a Scryfall crop moves to the best
 // mtgpics art for that card (best tier, then the widest), then every frame is redone and unlocked for the operator's
-// QC: normal art whole and centred between the title bar and the text box, full and extended art whole and
-// centred on the card. A card with a finished ChatGPT image keeps its pick.
+// QC, by ruleBox. A card with a finished ChatGPT image keeps its pick.
 async function autoFrame() {
   if (!(await ask('Frame every card in this deck by rule? Crop picks move to mtgpics art where it exists, and every frame you made is replaced and unlocked.'))) return;
   if (D().v < 3) await buildDeck(deck, D().list, true);
@@ -1365,11 +1384,9 @@ async function autoFrame() {
   if (deck !== name) return;
   d.frame = {};
   for (const e of todo) {
-    const p = d.picks[e.slug], r = ratioOf(e), a = p.w / p.h;
+    const p = d.picks[e.slug], r = ratioOf(e);
     if (!p.w) continue;
-    // By shape, not the option's `tall` flag (that marks an artwork with any full-art printing, even when the picked
-    // scan is the normal box). Normal art boxes measured 1.25 to 1.45 on dinos; full art is under 1, extended over 1.5.
-    const b = wholeBox(p.w, p.h, r, r === 'std' && a >= 1.1 && a <= 1.5 ? bandMid(d, e) : 0.5);
+    const b = ruleBox(d, e, p, r);
     d.frame[e.slug] = { k: p.k, r, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), lock: false };
   }
   persistSizes(); persist(); progress(0, 0); renderChips(); renderWall();
