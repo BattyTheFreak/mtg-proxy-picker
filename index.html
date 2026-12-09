@@ -209,6 +209,7 @@ dialog.form textarea{height:38vh}
     <button id="export">Export picks</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
+    <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal art whole and centred between the title bar and the text box, full art whole and centred on the card">Frame all by rule</button>
     <button id="del">Delete deck</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
     <input type="file" id="finFile" accept="image/*" hidden>
@@ -974,6 +975,15 @@ function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
 function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !(d.done || {})[e.slug] && !(f && f.lock) && !fits(p)); }
 let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x, y, w, lock, s, ox, oy }
 const frH = () => fr.w / RATIOS[fr.r][0];
+const ratioOf = e => /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std';
+// The whole art inside the box, its middle at `mid` (a fraction of the box height) as far as the art stays inside.
+function wholeBox(iw, ih, r, mid = 0.5) {
+  const R = RATIOS[r][0], w = iw / ih > R ? iw : ih * R, h = w / R;
+  return { w, x: (iw - w) / 2, y: Math.min(0, Math.max(ih - h, ih / 2 - mid * h)) };
+}
+// Midway between the title bar and this card's text box, as a fraction of the 5:7 box.
+const bandMid = (d, e) => ((TITLE_BOTTOM - ART_T) / ART_H + (cardTextTop(d, e) - ART_T) / ART_H) / 2;
+console.assert((() => { const a = wholeBox(1000, 700, 'std'), b = wholeBox(1000, 700, 'std', 0.3); return a.w === 1000 && Math.round(a.y) === -350 && Math.round(b.y) === -70; })(), 'wholeBox');
 function frDefault() { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.ih * R : fr.iw; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; }   // the largest crop, centred
 function frFit() {   // scale the view so the whole art and the whole box show
   const st = $('fstage'), h = frH();
@@ -1040,7 +1050,7 @@ function showFrame() {
   if (fr && fr.e === e && fr.p.k === p.k) { fr.p = p; frDraw(); return; }
   if (fr && frTimer) frSave();
   const o = e.opts.find(x => x.k === p.k), f = frameOf(d, e);
-  fr = { e, p, iw: p.w, ih: p.h, r: /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std', lock: false, ...(f || {}) };
+  fr = { e, p, iw: p.w, ih: p.h, r: ratioOf(e), lock: false, ...(f || {}) };
   if (!f) frDefault();
   $('ftitle').textContent = `Frame on ${p.set} ${p.num}`;
   $('fimg').src = p.url;
@@ -1163,8 +1173,7 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   $('fcardbtn').onclick = () => { $('cardzimg').src = $('fcard').src; $('cardz').showModal(); };
   $('cardz').onclick = () => $('cardz').close();   // a tap anywhere closes it
   $('freset').onclick = () => { if (fr.lock) return; frDefault(); frFit(); frSave(); };
-  const whole = () => { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.iw : fr.ih * R; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; };
-  $('fwhole').onclick = () => { if (fr.lock) return; whole(); frFit(); frSave(); };
+  $('fwhole').onclick = () => { if (fr.lock) return; Object.assign(fr, wholeBox(fr.iw, fr.ih, fr.r)); frFit(); frSave(); };
   for (const a of ['x', 'y']) $('ffill' + a).onclick = () => { if (fr.lock) return; frFill(a); frFit(); frSave(); };
   // PC mouse: drag the box anywhere, the wheel zooms. A touch still scrolls the page (the phone uses the buttons).
   // The view rescales only when the drag ends, so the box stays under the pointer while it moves.
@@ -1186,11 +1195,7 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   // The whole art always stays inside the box, so art taller than the gap stays as close to centred as it can.
   $('fband').onclick = () => {
     if (fr.lock) return;
-    whole();
-    if (fr.r === 'std') {
-      const h = frH(), mid = ((TITLE_BOTTOM - ART_T) / ART_H + (cardTextTop(D(), fr.e) - ART_T) / ART_H) / 2 * h;
-      fr.y = Math.min(0, Math.max(fr.ih - h, fr.ih / 2 - mid));
-    }
+    Object.assign(fr, wholeBox(fr.iw, fr.ih, fr.r, fr.r === 'std' ? bandMid(D(), fr.e) : 0.5));
     frFit(); frSave();
   };
   // Nudge: 2 screen pixels a tap, repeating while held; with Snap ticked it snaps the way it moved.
@@ -1329,6 +1334,51 @@ $('refresh').onclick = async () => {
   $('refresh').disabled = true;
   try { await buildDeck(deck, D().list, true); openDeck(deck); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
   finally { $('refresh').disabled = false; }
+};
+// The quick route (operator, 2026-12-09): no hand framing. Every pick still on a Scryfall crop moves to the best
+// mtgpics art for that card (best tier, then the widest), then every frame is redone and unlocked for the operator's
+// QC: normal art whole and centred between the title bar and the text box, full and extended art whole and
+// centred on the card. A card with a finished ChatGPT image keeps its pick.
+async function autoFrame() {
+  if (!(await ask('Frame every card in this deck by rule? Crop picks move to mtgpics art where it exists, and every frame you made is replaced and unlocked.'))) return;
+  if (D().v < 3) await buildDeck(deck, D().list, true);
+  const d = D(), name = deck, todo = d.entries.filter(e => d.picks[e.slug]);
+  const m = o => new Promise(res => info(o) ? res() : measure(o, new Image(), res));
+  const pool = async (items, fn) => { const q = [...items]; await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) await fn(q.shift()); })); };
+  let n = 0, moved = 0; const crops = [];
+  await pool(todo, async e => {
+    const p = d.picks[e.slug], o = e.opts.find(x => x.k === p.k);
+    if (o && !(d.done || {})[e.slug]) {
+      await m(o);
+      let best = info(o).src === 'mtgpics' ? o : null;
+      if (!best) {
+        await Promise.all(e.opts.map(m));
+        best = e.opts.filter(x => info(x).src === 'mtgpics').sort((a, b) => tier(a) - tier(b) || info(b).w - info(a).w)[0];
+      }
+      if (best) {
+        const s = info(best); if (best.k !== p.k) moved++;
+        Object.assign(p, { k: best.k, set: best.set, num: best.num, artist: best.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: best.ub });
+      } else crops.push(e.name);
+    }
+    progress(++n, todo.length); msg(`Checking art (${n} of ${todo.length})`);
+  });
+  if (deck !== name) return;
+  d.frame = {};
+  for (const e of todo) {
+    const p = d.picks[e.slug], r = ratioOf(e), a = p.w / p.h;
+    if (!p.w) continue;
+    // By shape, not the option's `tall` flag (that marks an artwork with any full-art printing, even when the picked
+    // scan is the normal box). Normal art boxes measured 1.25 to 1.45 on dinos; full art is under 1, extended over 1.5.
+    const b = wholeBox(p.w, p.h, r, r === 'std' && a >= 1.1 && a <= 1.5 ? bandMid(d, e) : 0.5);
+    d.frame[e.slug] = { k: p.k, r, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), lock: false };
+  }
+  persistSizes(); persist(); progress(0, 0); renderChips(); renderWall();
+  msg(`Framed ${Object.keys(d.frame).length} cards; ${moved} picks moved to mtgpics art.` + (crops.length ? ` Still Scryfall crops (no mtgpics art): ${crops.join(', ')}.` : ''));
+}
+$('auto').onclick = async () => {
+  $('auto').disabled = true;
+  try { await autoFrame(); } catch (err) { msg(`Framing stopped: ${err.message}.`, true); progress(0, 0); }
+  finally { $('auto').disabled = false; }
 };
 $('del').onclick = async () => {
   if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
