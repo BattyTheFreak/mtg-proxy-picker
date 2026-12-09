@@ -972,7 +972,7 @@ function frameSVG({ top, textless, legend, pt, dfc }) {
 function frameOf(d, e) { const p = d.picks[e.slug], f = (d.frame || {})[e.slug]; return p && f && f.k === p.k && RATIOS[f.r] ? f : null; }
 function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
 function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
-function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !(d.done || {})[e.slug] && !(f && f.lock) && !fits(p)); }
+function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !(d.done || {})[e.slug] && !(f && f.lock)); }   // card-shape art too: the operator checks every frame (2026-12-09)
 let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x, y, w, lock, s, ox, oy }
 const frH = () => fr.w / RATIOS[fr.r][0];
 const ratioOf = e => /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std';
