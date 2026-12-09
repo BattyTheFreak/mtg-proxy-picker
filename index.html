@@ -391,7 +391,7 @@ const splitFaces = c => !c.image_uris && (c.card_faces || []).length > 1 && c.ca
 function colorsOf(c) { return c.color_identity && c.color_identity.length ? c.color_identity : c.colors || (c.card_faces && c.card_faces[0].colors) || []; }
 
 async function buildDeck(name, text, keepPicks) {
-  const wanted = parseList(text);
+  const wanted = parseList(text), AX = await loadArtIndex();
   if (!wanted.length) throw new Error('No card names found in that list.');
   msg(`Looking up ${wanted.length} cards on Scryfall`); progress(0, 1);
   const { found, missing } = await collection(wanted.map(w => ({ name: w.name })));
@@ -473,6 +473,10 @@ async function buildDeck(name, text, keepPicks) {
       }
       opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
+      // Every other mtgpics scan filed under this name (tokens, back faces, sets mtgpics numbers its own way): the
+      // number guess in measure() cannot reach them, so each becomes its own art to pick, on the first printing's set and number.
+      if (opts.length) { const tried = new Set(opts.flatMap(o => [o.k, ...(o.alts || [])]).map(mpPath));
+        for (const mp of AX[normName(r.kind === 'token' ? c.name : nm)] || []) if (!tried.has(mp)) opts.push({ k: 'mp:' + mp, set: opts[0].set, num: opts[0].num, artist: opts[0].artist, id: opts[0].id, mp, ...(opts[0].back ? { back: true } : {}) }); }
       const front = fi ? c.card_faces[0].name : nm;
       entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts,
         chars: rulesChars((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''),   // sizes the text box in the framing view
@@ -484,7 +488,7 @@ async function buildDeck(name, text, keepPicks) {
   const old = store.decks[name];
   // A rebuild keeps what the operator chose: picks, finished images and the per-card ticks.
   const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, frame: old.frame, notes: old.notes, ...Object.fromEntries(FLAGS.map(f => [f, old[f]])) } : { picks: {} };
-  store.decks[name] = { v: 2, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 3, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -503,7 +507,13 @@ const pad3 = n => /^\d+$/.test(n) ? n.padStart(3, '0') : n;
 // Scryfall set code -> mtgpics code, only where they differ. Built by scripts/mtgpics_codes.py; rerun it for new sets.
 const MP = /*MP*/{"10e":"xth","2ed":"abu","3ed":"rev","4ed":"4th","5dn":"fda","5ed":"5th","6ed":"6th","7ed":"7th","8ed":"8th","9ed":"9th","a25":"25m","aacr":null,"ablb":null,"abro":null,"acmm":null,"adft":null,"admu":null,"aecl":null,"aeoe":null,"afdn":null,"afin":null,"ainr":null,"akhm":null,"ala":"soa","alci":null,"all":null,"amh1":"as1","amkm":null,"amom":null,"anb":"an2","aone":null,"aotj":null,"apc":"apo","arb":"alr","arc":"ard","arn":"ara","asos":null,"aspm":null,"astx":null,"atdm":null,"atla":null,"atq":null,"awoe":null,"aznr":null,"bbd":null,"bfz":null,"bok":"bek","bro":"tbw","c13":"13c","c14":"14c","c15":"15c","c16":"16c","c17":"17c","c20":null,"chk":null,"chr":null,"cm1":"cma","cm2":null,"cma":"can","cn2":null,"csp":"col","dci":null,"dd1":"evg","dd2":"jvc","ddc":"dvd","ddd":"gvl","dde":"pvc","ddf":"evt","ddg":"kvd","ddh":"avn","ddi":"vvk","ddj":"ivg","ddk":"svt","ddl":"hvm","ddm":"jvv","ddn":"svc","ddo":"evk","ddp":"zve","ddq":"bvc","ddr":"nvo","dds":"mvm","ddu":null,"dkm":null,"dom":null,"dpa":"dop","drb":"fvd","drk":"dar","dst":"drs","dvd":null,"e01":"and","e02":"eoi","evg":null,"exp":"zex","fem":null,"gpt":"gui","gs1":null,"gvl":null,"h09":"sli","hml":null,"hop":"pcd","isd":null,"itp":"i2p","jmp":null,"jvc":null,"kld":null,"ktk":null,"lgn":"lgi","lrw":"lor","m10":"10m","m11":"11m","m12":"12m","m13":"13m","m14":null,"m15":"15m","mb2":null,"me1":"1me","me2":"2me","me3":"3me","me4":null,"mm2":null,"mm3":"mmc","mmq":"mer","mp2":"aki","mps":"kli","oarc":"arc","ogw":null,"om1":null,"ori":null,"p02":"psa","pc2":"2pd","pca":null,"pcy":"pro","pd2":"fir","pd3":"gra","pls":"pla","plst":"tli","por":null,"puma":"uma","roe":null,"s00":"s2k","scg":"sco","shm":"sha","slc":null,"soa":"ssa","soi":null,"sok":"sak","sta":"stm","sth":"str","tmp":"tem","uds":"urd","ugl":"ung","ulg":"url","uma":"ulm","unh":null,"usg":"urs","ust":null,"v09":"fve","v10":"fvr","v11":"fvl","v12":"fre","v13":"fvt","v14":"anh","v15":"fva","v16":"fvo","v17":"ftr","w16":"16w","w17":"17w","war":null,"wth":"wea","xln":null}/*MP*/;
 // null: that code is another set's folder on mtgpics, so the set goes to Scryfall only.
-const mtgpicsUrl = k => { const [s, n] = k.split('/'); return MP[s] === null ? null : `https://www.mtgpics.com/pics/art/${MP[s] || s}/${pad3(n)}.jpg`; };
+const mpPath = k => { const [s, n] = k.split('/'); return MP[s] === null ? null : `${MP[s] || s}/${pad3(n)}`; };
+const mpArt = p => p && `https://www.mtgpics.com/pics/art/${p}.jpg`;
+const mtgpicsUrl = k => mpArt(mpPath(k));
+// mtgpics-art.json: card name -> every scan mtgpics files under it (scripts/mtgpics_art.py builds it). Loaded once.
+const normName = t => t.normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+let artIndex = null;
+const loadArtIndex = () => artIndex || (artIndex = fetch('mtgpics-art.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
 const cropUrl = o => `https://cards.scryfall.io/art_crop/${o.back ? 'back' : 'front'}/${o.id[0]}/${o.id[1]}/${o.id}.jpg`;
 const inflight = new Set();
 function info(o) { return sizes[o.k]; }   // {src, url, w, h} once measured
@@ -512,8 +522,8 @@ function tier(o) { const s = info(o); if (!s) return 4; const dpi = s.w / 2.5; r
 function measure(o, img, onDone) {
   // mtgpics under every printing of this artwork, then Scryfall. mtgpics files only a card's front under its
   // number, so a back face goes straight to Scryfall.
-  const tries = o.back ? [] : [...new Set([o.k, ...(o.alts || [])].map(mtgpicsUrl))].filter(Boolean).map(url => ['mtgpics', url]);
-  tries.push(['scryfall', cropUrl(o)]);
+  const tries = o.mp ? [['mtgpics', mpArt(o.mp)]] : o.back ? [] : [...new Set([o.k, ...(o.alts || [])].map(mtgpicsUrl))].filter(Boolean).map(url => ['mtgpics', url]);
+  if (!o.mp) tries.push(['scryfall', cropUrl(o)]);   // a scan found by name has no crop to fall back on
   const next = () => {
     const t = tries.shift();
     if (!t) { sizes[o.k] = { src: 'none', url: '', w: 0, h: 1 }; onDone(); return; }
@@ -582,7 +592,7 @@ function upgradePicks() {
 }
 function deckNote(d) {
   const bad = d.notFound && d.notFound.length;
-  msg([d.v >= 2 ? '' : 'Press Refresh from Scryfall once: the page now checks every printing for mtgpics art.',
+  msg([d.v >= 3 ? '' : 'Press Refresh from Scryfall once: the page now finds mtgpics art by card name (tokens, back faces, more sets).',
     bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
     d.basics && d.basics.length ? `Basics left out (you use your own): ${d.basics.join(', ')}.` : ''].filter(Boolean).join(' '), bad);
 }
@@ -669,7 +679,7 @@ function tile(o, n, t, pick) {
   const i = el('img'); i.alt = ''; i.decoding = 'async';
   if (s) { if (s.src !== 'none') i.src = s.url; } else measureOnce(o);
   const m = el('span', 'meta');
-  m.append(el('span', 'src ' + (s ? s.src : 'scryfall'), s ? NAMES[s.src] || 'none' : '...'), el('b', '', `${o.set} ${o.num}`), el('br'),
+  m.append(el('span', 'src ' + (s ? s.src : 'scryfall'), s ? NAMES[s.src] || 'none' : '...'), el('b', '', o.mp ? o.mp : `${o.set} ${o.num}`), el('br'),
     el('span', '', s && s.w ? `${s.w}x${s.h} | ${Math.round(s.w / 2.5)} DPI | ${fits(s) ? 'card shape' : s.w > s.h ? 'landscape' : 'portrait'}` : 'measuring'));
   b.append(i, shapeEl(t), m);
   if (o.ub) { const u = el('span', 'ub'); u.title = 'Licensed crossover, not lore friendly'; b.append(u); }
