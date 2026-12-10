@@ -429,13 +429,21 @@ async function buildDeck(name, text, keepPicks) {
   const tokKeys = new Map();
   for (const t of parts) {
     const pt = /token/.test(t.layout || '') && t.power != null ? `${t.power}/${t.toughness}` : '';
-    const key = `${t.name}|${t.type_line}|${pt}`;
+    // Colors and rules text too: Regisaur Alpha's 3/3 trample Dinosaur is not Palani's Hatcher's 3/3.
+    const key = `${t.name}|${t.type_line}|${pt}|${(t.colors || []).join('')}|${t.oracle_text || ''}`;
     const makers = partIds.get(t.id);
     if (tokKeys.has(key)) { makers.forEach(x => tokKeys.get(key).made_by.add(x)); continue; }
     if (roots.some(r => r.card.oracle_id && r.card.oracle_id === t.oracle_id)) continue;
     tokKeys.set(key, { card: t, made_by: new Set(makers), pt });
   }
-  for (const v of tokKeys.values()) roots.push({ card: v.card, kind: v.card.layout === 'meld' ? 'card' : 'token', made_by: [...v.made_by].sort(), pt: v.pt, qty: 1 });
+  // Same name and P/T but different tokens: the one with keywords gets them in its name, so neither slug collides.
+  const label = v => `${v.card.name} ${v.pt}`;
+  const shared = new Set([...tokKeys.values()].map(label).filter((l, i, a) => a.indexOf(l) !== i));
+  for (const v of tokKeys.values()) {
+    const kw = (v.card.keywords || []).join(' ').toLowerCase();
+    const pt = shared.has(label(v)) && kw ? `${v.pt} ${kw}` : v.pt;
+    roots.push({ card: v.card, kind: v.card.layout === 'meld' ? 'card' : 'token', made_by: [...v.made_by].sort(), pt, qty: 1 });
+  }
 
   // Every distinct artwork, many cards to a query.
   const oracles = [...new Set(roots.map(r => r.card.oracle_id).filter(Boolean))];
