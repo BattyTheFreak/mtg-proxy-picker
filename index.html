@@ -310,6 +310,7 @@ dialog.form textarea{height:38vh}
     </div>
     <div class="ftog">
       <label class="tl fonly"><input type="checkbox" id="flock"> Lock</label>
+      <label class="tl" title="This art and frame for this card in every deck: a deck takes it where the card has no pick yet"><input type="checkbox" id="sdef"> Default</label>
       <label class="tl fonly"><input type="checkbox" id="fsnap"> Snap</label>
       <label class="tl fonly"><input type="checkbox" id="fover" checked> Overlay</label>
       <label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label>
@@ -387,7 +388,10 @@ const TIERS = [
 // ---------- storage ----------
 let store = { decks: {} }, sizes = {};
 try { store = JSON.parse(localStorage.getItem(KEY)) || store; } catch {}
-store.gone = store.gone || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
+store.gone = store.gone || {};
+// A card's default art and frame, for every deck: slug -> { pick, frame, textless, at }, or { off: true, at } once removed
+// (kept, so sync carries the removal). A deck takes it only on a card with no pick of its own.
+store.defaults = store.defaults || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
 try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; localStorage.removeItem('mtgpp:sizes:v1'); } catch {}
 let quiet = false;   // true while a sync writes into the store: those writes are not new changes
 function persist() {
@@ -606,6 +610,7 @@ async function buildDeck(name, text, keepPicks) {
     if (!o) { delete store.decks[name].picks[s]; continue; }
     if (o.k !== p.k) { const f = (store.decks[name].done || {})[s]; if (f && f.k === p.k) f.k = o.k; p.k = o.k; }
   }
+  applyDefaults(store.decks[name]);
   persist();
   progress(0, 0);
   deckNote(store.decks[name]);
@@ -705,8 +710,9 @@ function stepOf(d, e) {
 }
 function openDeck(name) {
   deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
+  const got = applyDefaults(D()); if (got) persist();
   $('tools').hidden = $('dset').hidden = false; renderChips(); renderWall();
-  deckNote(D());
+  deckNote(D()); if (got) msg(`Default art and frame put on ${got} card${got === 1 ? '' : 's'}.`);
   upgradePicks();
 }
 function showSet() {   // the deck settings row follows the open deck
@@ -1238,6 +1244,7 @@ function frFit() {   // scale the view so the whole art and the whole box show
 }
 function frDraw() {
   const h = frH(), px = v => v + 'px', d = D();
+  defBox();
   Object.assign($('fimg').style, { left: px(fr.ox), top: px(fr.oy), width: px(fr.iw * fr.s), height: px(fr.ih * fr.s) });
   Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
   $('fbox').classList.toggle('locked', fr.lock);
@@ -1270,6 +1277,31 @@ function frDraw() {
     std && !sides.length ? (W >= readyW(d) ? ['Ready as it is', 'ok'] : [`PC upscales: ${planText(upPlan(h, setOf(d).dpi))}`, 'up']) : null,
     left ? [`${left} left to frame`] : null]);
 }
+// ---------- defaults: one card's art and frame, for every deck ----------
+const defOf = slug => { const x = store.defaults[slug]; return x && !x.off ? x : null; };
+// Ticked when this deck's card holds exactly the default: the same art, frame and Textless.
+function defBox() {
+  const d = D(), p = d.picks[cur.slug], x = defOf(cur.slug), f = { r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock };   // the box on screen: the saved one lags half a second
+  $('sdef').checked = Boolean(x && p && x.pick.k === p.k && !!x.textless === !!(d.textless || {})[cur.slug]
+    && (fr.rec ? !x.frame : x.frame && ['r', 'x', 'y', 'w', 'lock'].every(k => x.frame[k] === f[k])));
+}
+// A deck's cards with no pick take their default. Returns how many did.
+function applyDefaults(d) {
+  let n = 0;
+  for (const e of d.entries) {
+    const x = defOf(e.slug); if (!x || d.picks[e.slug]) continue;
+    const o = e.opts.find(o => o.k === x.pick.k || (o.alts || []).includes(x.pick.k)); if (!o) continue;
+    d.picks[e.slug] = { ...x.pick, k: o.k };
+    if (x.frame) (d.frame = d.frame || {})[e.slug] = { ...x.frame, k: o.k };
+    if (x.textless) (d.textless = d.textless || {})[e.slug] = true;
+    n++;
+  }
+  return n;
+}
+console.assert((() => { const keep = store.defaults; store.defaults = { a: { pick: { k: 'x/2', w: 9 }, frame: { k: 'x/2', r: 'std', x: 1, y: 2, w: 5, lock: true }, at: 1 }, b: { off: true, at: 1 } };
+  const d = { entries: [{ slug: 'a', opts: [{ k: 'x/1', alts: ['x/2'] }] }, { slug: 'b', opts: [] }, { slug: 'c', opts: [] }], picks: {} };
+  const n = applyDefaults(d), m = applyDefaults(d); store.defaults = keep;
+  return n === 1 && m === 0 && d.picks.a.k === 'x/1' && d.frame.a.k === 'x/1' && d.frame.a.lock && !d.picks.b; })(), 'applyDefaults');
 function frSave() { clearTimeout(frTimer); frTimer = null; if (fr.rec) return; /* a recompose card has no frame to keep */ const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
 function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
 // Snap after a drag: each axis moves the box onto the art's matching edge (left to left, right to right, top to top,
@@ -1512,7 +1544,7 @@ async function pullGist() {
   }
   const f = (await gh(`/gists/${sync.gist}`)).files[GIST_FILE];
   const r = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content);
-  return { decks: r.decks || {}, gone: r.gone || {} };
+  return { ...r, decks: r.decks || {}, gone: r.gone || {}, defaults: r.defaults || {} };
 }
 function syncSoon() { if (sync.token) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2000); } }
 async function syncNow() {
@@ -1522,6 +1554,10 @@ async function syncNow() {
   try {
     const r = await pullGist();
     let push = false;
+    for (const k of new Set([...Object.keys(r.defaults), ...Object.keys(store.defaults)])) {
+      const L = store.defaults[k], R = r.defaults[k];
+      if (R && (!L || R.at > L.at)) store.defaults[k] = R; else if (L && (!R || L.at > R.at)) { r.defaults[k] = L; push = true; }
+    }
     for (const n of new Set([...Object.keys(r.decks), ...Object.keys(store.decks), ...Object.keys(r.gone), ...Object.keys(store.gone)])) {
       const L = store.decks[n], R = r.decks[n], gone = Math.max(store.gone[n] || 0, r.gone[n] || 0);
       if (gone && gone >= Math.max(L ? L.updated || 0 : 0, R ? R.updated : 0)) {   // deleted after its last change
@@ -1565,6 +1601,17 @@ $('sclose').onclick = closeSheet;
 $('sdone').onclick = closeSheet;
 let noteTimer = null;   // the note is kept at once; the save to storage and sync waits half a second after the last key
 $('snote').oninput = ev => { const d = D(), v = ev.target.value; d.notes = d.notes || {}; if (v.trim()) d.notes[cur.slug] = v; else delete d.notes[cur.slug]; clearTimeout(noteTimer); noteTimer = setTimeout(persist, 500); };
+$('sdef').onchange = ev => {
+  const d = D(), p = d.picks[cur.slug];
+  if (!p) { ev.target.checked = false; return; }
+  if (ev.target.checked) {
+    if (fr && !fr.rec) frSave();
+    const f = !isRec(d, cur) && frameOf(d, cur);
+    store.defaults[cur.slug] = { pick: { ...p }, frame: f ? { ...f } : null, textless: Boolean((d.textless || {})[cur.slug]), at: Date.now() };
+    msg(`${cur.name}: default set. Other decks take this art${f ? ' and frame' : ''} where the card has no pick yet.`);
+  } else { store.defaults[cur.slug] = { off: true, at: Date.now() }; msg(`${cur.name}: no default now. Decks keep what they already took.`); }
+  persist();
+};
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
