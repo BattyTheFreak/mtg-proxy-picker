@@ -182,6 +182,13 @@ h2 span{font:600 13px Inter;color:var(--mute)}
   .fr .fstage{grid-column:1/-1;height:44vh;margin:8px 0}#fprev{grid-column:1;grid-row:span 2;height:260px;align-self:start}.fr .fzoom{grid-column:2;flex-direction:row}.fr .fnudge{grid-column:2}
   .fr .fref{grid-column:1;justify-self:start;margin-top:10px}.fr .fopts{grid-column:2;margin-top:10px;flex-direction:column}}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
+/* deck and card settings: a labelled select or number box */
+.dl{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;white-space:nowrap}
+.dl[hidden]{display:none}
+.dl select,.dl input{min-height:40px;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
+.dl input{width:84px}
+/* a recompose card: the art whole in the 5:7 shape with the card overlay, nothing to move */
+.fr.rec .fpad,.fr.rec>.fctl,.fr.rec #fprev{display:none}
 dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
 dialog.form::backdrop{background:#07060ccc}
 dialog.form label{display:block;margin:10px 0 4px;font-weight:600}
@@ -210,9 +217,15 @@ dialog.form textarea{height:38vh}
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
     <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal and extended art whole between the title bar and the type line, shrunk to fit, full art whole and centred on the card">Frame all by rule</button>
+    <button id="editList" title="Change the decklist: picks of cards still in the list stay">Edit list</button>
     <button id="del">Delete deck</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
     <input type="file" id="finFile" accept="image/*" hidden>
+  </div>
+  <div class="tools" id="dset" hidden aria-label="Deck settings">
+    <label class="dl" title="Framed: you set the card frame on each art, and the most of the original stays. Recompose: ChatGPT redraws the whole art as a 5:7 card in the theme.">Mode <select id="dmode"><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
+    <label class="dl" id="dthemeL" title="The look every recompose card is redrawn in">Theme <select id="dtheme"></select></label>
+    <label class="dl" title="The print resolution this deck aims at. The PC upscales each card toward it, never past 4x.">Target DPI <input id="ddpi" type="number" min="150" max="2400" step="50" inputmode="numeric"></label>
   </div>
   <div id="list"></div>
 </main>
@@ -251,6 +264,8 @@ dialog.form textarea{height:38vh}
     <div class="fctl">
       <label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label>
       <label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label>
+      <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
+      <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
     </div>
     <label class="nlab" for="snote">Notes</label>
     <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
@@ -268,7 +283,7 @@ dialog.form textarea{height:38vh}
 
 <dialog class="form" id="dlg">
   <form id="form" method="dialog">
-    <strong style="font:800 20px Rubik,sans-serif">New deck</strong>
+    <strong style="font:800 20px Rubik,sans-serif">Decklist</strong>
     <p class="note">Paste the decklist from Moxfield, Archidekt, MTGO or Arena. The page finds every card, face, token and extra on Scryfall.</p>
     <label for="dname">Deck name</label><input id="dname" required placeholder="dino" autocomplete="off">
     <label for="dlist">Decklist</label><textarea id="dlist" required placeholder="1 Sol Ring&#10;1 Etali, Primal Conqueror"></textarea>
@@ -323,6 +338,24 @@ function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => 
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
 const FLAGS = ['textless', 'hold'];   // per-card ticks in the sheet header; each travels in the export and the zip
+// Per-card records and the deck's settings: all of them travel with the picks (sync, a rebuild, the export).
+// cmode: slug -> 'framed' | 'recompose', a card that leaves the deck's mode. sfx: slug -> 'on' | 'off'. set: { mode, theme, dpi }.
+const SHARED = [...FLAGS, 'frame', 'notes', 'cmode', 'sfx', 'set'];
+// Recompose themes: id -> { label, prompt, sfx, none }. Written by scripts/picker_themes.py from gpt-mode/themes.json.
+const THEMES = /*THEMES*/{"silver-age-comic":{"label":"Silver Age comic","prompt":"Purpose: full-bleed art for a printed Magic: The Gathering proxy card. Image 1 is the card's original artwork. Redraw it as a 1960s Silver Age comic book panel, recomposed into a 5:7 portrait. Generate the image now, with no questions, no plan and no text reply.\n\nIMAGE 1\nOne job: it is the content to redraw. Its shape is not the output's shape.\n\nSUBJECT: KEEP WHAT THE ORIGINAL SHOWS\n- Every figure, creature and focal object in the original appears in the result: the same number, the same identity, the same pose and action, the same costume, armour, weapons and colours of clothing.\n- Faces keep their expression and direction of gaze. Hands keep their grip and gesture.\n- The moment stays the same moment: whatever is hitting, flying, breaking, glowing or casting in the original does exactly that in the result.\n- Remove every mark on top of the painting: the artist's signature, copyright lines, watermarks, logos and set symbols. Paint the scene behind each one.\n\nSCENE: RECOMPOSE INTO 5:7 PORTRAIT\n- The original is rarely 5:7. Rebuild the same scene as a tall portrait panel. Where the original is wide, extend the scene up into sky, ceiling or canopy and down into ground, floor or water, in the original's own perspective and setting.\n- You may move secondary elements a little closer to the centre so they stay in the panel. Never cut off the main subject, and never shrink it to a small figure in a large empty scene: it fills a good share of the panel.\n- Continue only what the original shows: its architecture, terrain, sky and debris. Invent no new characters, creatures, buildings or landmarks.\n- The COMPOSITION section says where the card's title bar and text box will sit. Put the main subject's head, face and the focal action in the open band between them.\n\nSTYLE: DENSE, GRITTY VINTAGE COMIC PRINT\n- Heavy black ink contours: strong outer silhouettes, thinner interior lines for anatomy, folds, joints and material changes.\n- Dense ink cross-hatching and feathered line work over the whole scene, the background included: stone, sky, cloth, skin, foliage and smoke all carry hatching that builds their form and shadow.\n- Halftone Ben-Day dot texture on almost every surface, in mid-tones and shadows, with dot size and density stepping to turn forms. No large plain or empty areas anywhere.\n- Deep black shadow masses and high contrast. Light comes in narrow bright cuts against dark.\n- Intense, dark, saturated colour: deep reds, oranges, greens, blues and purples, rich and heavy rather than pale or pastel. Colour sits in hard-edged areas inside the black lines; no soft gradients, airbrush, photographic shading or painterly blending.\n- A gritty, worn print texture across the whole image, like an old comic page printed on rough paper with heavy ink.\n- Detail everywhere: the subject is the richest, and the background is still fully drawn and textured.\n- Speed lines, impact bursts and radiating action lines where the original shows motion, impact or magic.\n\nFRAMING\n- Portrait orientation, 5:7 (width to height). Never return a landscape or square image.\n- Full bleed: the art runs to every edge. No panel border, no gutter, no white margin, no card frame.\n\nLIGHT\nKeep the original's light source and direction. Translate its glow and shadow into flat colour, black masses and dot screens.\n\nCONSTRAINTS\n- Lettering only as the SOUND EFFECT section allows. No captions, speech balloons, logos, titles, signatures, numbers or card elements.\n- No new characters, creatures or focal objects.\n- Never repeat, mirror or tile part of the image to fill space.\n- Reply with the image only.\n\nPRIORITY\nThe sections after this prompt are SOUND EFFECT or NO LETTERING, ABOUT THIS CARD, COMPOSITION and CUSTOM INSTRUCTIONS FOR THIS CARD. ABOUT THIS CARD and COMPOSITION are information. When rules conflict:\n1. Custom instructions win over everything. Follow them exactly and keep every rule they do not touch.\n2. SOUND EFFECT or NO LETTERING comes next.\n3. This prompt comes last.\n\nCORRECTIONS\nA correction from me changes only what it names. Keep everything else exactly the same: the composition, the subject, the style, the lettering and the 5:7 portrait shape.\n","sfx":"SOUND EFFECT\nAdd one comic sound-effect word for the card's main action, the way a 1960s comic letters an impact or a blast.\n- Invent the word from the sound of the action: an impact, a crash, an explosion, a zap, a whoosh, a roar. Make it an invented onomatopoeia, never a plain English word such as CRASH, BANG or BOOM. Spell it as a comic would, with repeated letters and an exclamation mark (for example KRAKOOM!, ZZZRAK!, FWHOOSH!, SKRAKK!). One word, or two joined by a hyphen.\n- Hand-drawn block capitals, large and bold, with jagged, splintered edges, filled with yellow, orange or red, a heavy black outline and a dark drop shadow, tilted along the action, distorted with energy and carrying the same gritty print texture as the art.\n- Place it in the open band between the title bar and the text box, near the action, over sky or background. It never covers a face, and it never touches the title bar.\n- Spell it correctly, letter for letter. It is the only text in the image.\n","none":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n"}}/*THEMES*/;
+const setOf = d => ({ mode: 'framed', theme: Object.keys(THEMES)[0] || '', dpi: 600, ...(d.set || {}) });
+const modeOf = (d, e) => (d.cmode || {})[e.slug] || setOf(d).mode;
+const isRec = (d, e) => modeOf(d, e) === 'recompose';
+const autoSfx = e => /\b(Instant|Sorcery)\b/.test(e.type);   // as on the first Xenagos renders; same rule as gpt_batch.py
+const sfxOf = (d, e) => { const v = (d.sfx || {})[e.slug]; return v ? v === 'on' : autoSfx(e); };
+// The upscale plan, the same maths as scripts/upscale.py: toward the card's height at the deck's DPI, never past 4x.
+const GPT_H = 1484;   // ChatGPT returns 1060 x 1484 for a 5:7 card
+function upPlan(h, dpi) {
+  const T = Math.round(dpi * 3.5), f = Math.min(4, T / h), out = Math.round(h * f);
+  return { f, h: out, dpi: Math.round(out / 3.5), model: f <= 1 ? '' : f > 2 ? 'x4plus' : 'x2plus', short: out < T };
+}
+console.assert((() => { const a = upPlan(1484, 600), b = upPlan(605, 1200), c = upPlan(2400, 600);
+  return a.h === 2100 && a.model === 'x2plus' && !a.short && b.f === 4 && b.h === 2420 && b.dpi === 691 && b.model === 'x4plus' && b.short && c.model === ''; })(), 'upPlan');
 let selecting = false, sel = new Set(), shownSlugs = [], mq = [];   // download selection; mq: mtgpics art left to open, one per tap
 const D = () => store.decks[deck];
 function msg(t, bad) { const m = $('msg'); m.textContent = t || ''; m.className = bad ? 'warn' : 'note'; }
@@ -496,7 +529,10 @@ async function buildDeck(name, text, keepPicks) {
   entries.sort((a, b) => a.front.localeCompare(b.front) || a.face - b.face);
   const old = store.decks[name];
   // A rebuild keeps what the operator chose: picks, finished images and the per-card ticks.
-  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, frame: old.frame, notes: old.notes, ...Object.fromEntries(FLAGS.map(f => [f, old[f]])) } : { picks: {} };
+  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, ...Object.fromEntries(SHARED.map(f => [f, old[f]])) } : { picks: {} };
+  // What a new list changed, for the message: entries that came in and entries that left.
+  const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
+  const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
   store.decks[name] = { v: 3, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
@@ -509,7 +545,10 @@ async function buildDeck(name, text, keepPicks) {
   persist();
   progress(0, 0);
   deckNote(store.decks[name]);
+  return diff;
 }
+const diffNote = diff => !diff ? '' : !diff.added.length && !diff.removed.length ? 'No card came in or left.'
+  : [diff.added.length ? `Added ${diff.added.length}: ${diff.added.join(', ')}.` : '', diff.removed.length ? `Removed ${diff.removed.length}: ${diff.removed.join(', ')}.` : ''].filter(Boolean).join(' ');
 
 // ---------- images: mtgpics first, Scryfall only as the fallback ----------
 const pad3 = n => /^\d+$/.test(n) ? n.padStart(3, '0') : n;
@@ -562,11 +601,12 @@ function renderChips() {
     const b = el('button', 'chip' + (name === deck ? ' on' : ''), `${name} (${Object.keys(d.picks).length}/${d.entries.length})`);
     b.onclick = () => openDeck(name); box.append(b);
   }
-  const add = el('button', 'chip add', '+ New deck'); add.onclick = () => $('dlg').showModal(); box.append(add);
+  const add = el('button', 'chip add', '+ New deck'); add.onclick = () => { $('form').reset(); $('dlg').showModal(); }; box.append(add);
   const sy = el('button', 'chip add', sync.token ? syncState : 'Sync devices');
   sy.onclick = () => { $('syncTok').value = ''; $('syncDlg').showModal(); }; box.append(sy);
   const f = $('filters'); f.replaceChildren();
-  if (!deck) return;
+  if (!deck) { $('dset').hidden = true; return; }
+  showSet();
   const d = D(), n = k => d.entries.filter(e => laneOfEntry(d, e) === k).length;
   for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['gpt', `ChatGPT ${n('gpt')}`], ['upscale', `Upscale ${n('upscale')}`], ['ready', `Ready ${n('ready')}`], ['frame', `To frame ${d.entries.filter(e => needsFrame(d, e)).length}`], ['work', 'Work']]) {
     const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
@@ -579,10 +619,17 @@ function renderChips() {
 }
 function openDeck(name) {
   deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
-  $('tools').hidden = false; renderChips(); renderWall();
+  $('tools').hidden = $('dset').hidden = false; renderChips(); renderWall();
   deckNote(D());
   upgradePicks();
 }
+function showSet() {   // the deck settings row follows the open deck
+  const d = D(); if (!d) return;
+  const s = setOf(d);
+  $('dmode').value = s.mode; $('dtheme').value = s.theme; if (document.activeElement !== $('ddpi')) $('ddpi').value = s.dpi;
+  $('dthemeL').hidden = s.mode !== 'recompose' && !Object.values(d.cmode || {}).includes('recompose');
+}
+function setDeck(k, v) { const d = D(); d.set = { ...setOf(d), [k]: v }; persist(); renderChips(); renderWall(); }
 // Picks made before the page tried every printing: a Scryfall pick may have mtgpics art now, and a back face
 // picked from mtgpics showed the front's art. Measure those again and point the pick at what wins.
 function upgradePicks() {
@@ -593,6 +640,8 @@ function upgradePicks() {
     const apply = () => {
       const s = info(o);
       if (deck !== name || !s || !s.url || s.url === p.url || d.picks[e.slug] !== p) return;
+      const f = (d.frame || {})[e.slug], k = s.w / p.w;   // the frame is in the art's pixels: it follows the new file's size
+      if (f && f.k === p.k && p.w && s.w && k !== 1) Object.assign(f, { x: Math.round(f.x * k), y: Math.round(f.y * s.h / p.h), w: Math.round(f.w * k) });
       Object.assign(p, { src: s.src, url: s.url, w: s.w, h: s.h });
       persist(); if (!cur) { renderChips(); renderWall(); }
     };
@@ -651,10 +700,17 @@ function openSheet(e) {
   $('sstripe').style.background = manaFill(e.colors);
   for (const f of FLAGS) $('s' + f).checked = !!(D()[f] || {})[e.slug];
   $('snote').value = (D().notes || {})[e.slug] || '';
+  $('smode').value = (D().cmode || {})[e.slug] || ''; $('smode').options[0].textContent = `Deck: ${setOf(D()).mode === 'recompose' ? 'Recompose' : 'Framed'}`;
+  $('ssfx').value = (D().sfx || {})[e.slug] || '';
+  cardMode();
   // Android's back gesture closes the sheet instead of leaving the page.
   if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
+}
+function cardMode() {   // what the card's own controls show in its mode
+  const rec = isRec(D(), cur);
+  $('ssfxL').hidden = !rec; $('fnext').textContent = rec ? 'Next card' : 'Lock and next card';
 }
 let sheetTimer = null;
 const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
@@ -762,34 +818,63 @@ async function addFinished(slug, file) {
 }
 
 // ---------- work view: what goes to ChatGPT, what the PC upscales ----------
-const laneOf = p => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= 1500 ? 'ready' : 'upscale';   // same rule as proxy.py
-// A finished ChatGPT image goes to upscaling, as in the Work view.
-// A locked frame decides the lane: inside the art it is a crop (no ChatGPT), hanging off it needs ChatGPT.
-const laneOfEntry = (d, e) => {
-  const p = d.picks[e.slug]; if (!p) return null; if ((d.done || {})[e.slug]) return 'upscale';
-  const f = frameOf(d, e); return f && f.lock ? (hangs(f, p) ? 'gpt' : f.w >= 1500 ? 'ready' : 'upscale') : laneOf(p);
+const readyW = d => setOf(d).dpi * 2.5;   // the card's width at the deck's DPI
+const laneOf = (p, d) => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= readyW(d) ? 'ready' : 'upscale';   // same rule as proxy.py
+// The lane before any finished image. Recompose: always ChatGPT. Framed: a note sends the card to ChatGPT (any
+// change beyond upscaling, as gpt_batch.py queues it); a locked frame decides next: inside the art it is a crop
+// (no ChatGPT), hanging off it needs ChatGPT.
+const baseLane = (d, e) => {
+  const p = d.picks[e.slug]; if (!p) return null;
+  if (isRec(d, e) || ((d.notes || {})[e.slug] || '').trim()) return 'gpt';
+  const f = frameOf(d, e); return f && f.lock ? (hangs(f, p) ? 'gpt' : f.w >= readyW(d) ? 'ready' : 'upscale') : laneOf(p, d);
 };
+// A finished ChatGPT image goes to upscaling, as in the Work view.
+const laneOfEntry = (d, e) => { const b = baseLane(d, e); return b && (d.done || {})[e.slug] ? 'upscale' : b; };
 const LANES = { gpt: 'GPT', upscale: 'UP', ready: 'OK' };
+// The height the PC upscales from: the finished image, ChatGPT's result to come, a locked crop, or the art itself.
+function planOf(d, e) {
+  const p = d.picks[e.slug], f = frameOf(d, e), done = (d.done || {})[e.slug];
+  const h = done ? done.h : baseLane(d, e) === 'gpt' ? GPT_H : f && f.lock && !isRec(d, e) ? Math.round(f.w / RATIOS[f.r][0]) : p.h;
+  return upPlan(h, setOf(d).dpi);
+}
+const planText = u => u.model ? `${u.f.toFixed(2)}x ${u.model} to ${u.dpi} DPI${u.short ? ' (short at 4x)' : ''}` : 'no upscale';
+// The ChatGPT message for a recompose card, built as gpt_batch.py builds it (recompose_card): the theme's prompt,
+// the sound-effect or no-lettering block, the card, where the frame will sit, the operator's note. Claude's own
+// per-card notes (card-notes.json) are added on the PC only.
+function gptMessage(d, e) {
+  const T = THEMES[setOf(d).theme]; if (!T) return null;
+  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e), note = ((d.notes || {})[e.slug] || '').trim();
+  return [T.prompt.trim(), (sfxOf(d, e) ? T.sfx : T.none).trim(),
+    `ABOUT THIS CARD (what the art depicts, to understand the subject)\n- Card: ${e.name}\n- Type: ${e.type}`,
+    'COMPOSITION (heights from the top of the 5:7 result)\n'
+      + `- ${pct(0.0705)} to ${pct(TITLE_BOTTOM)}: the card's title bar, solid. Nothing important here.\n`
+      + `- ${pct(TITLE_BOTTOM)} to ${pct(top)}: open, the part of the card people look at. The subject's head and the focal action go here.\n`
+      + `- ${pct(top)} to ${pct(0.9015)}: the ${(d.textless || {})[e.slug] ? 'type line' : 'text box'}, see-through. Body, ground or background may run behind it.`,
+    note ? `CUSTOM INSTRUCTIONS FOR THIS CARD\n${note}` : ''].filter(Boolean).join('\n\n') + '\n\nSend this prompt to the image tool exactly as written.';
+}
 let addTarget = null;
 function renderWork() {
   const d = D(), list = $('list'), done = d.done || {};
   const picked = d.entries.filter(e => d.picks[e.slug]);
-  const gpt = picked.filter(e => laneOf(d.picks[e.slug]) === 'gpt');
-  const up = picked.filter(e => laneOf(d.picks[e.slug]) === 'upscale' || done[e.slug]);
-  const ready = picked.filter(e => laneOf(d.picks[e.slug]) === 'ready');
+  const gpt = picked.filter(e => baseLane(d, e) === 'gpt');
+  const up = picked.filter(e => laneOfEntry(d, e) === 'upscale');
+  const ready = picked.filter(e => laneOfEntry(d, e) === 'ready');
+  const dpi = setOf(d).dpi, short = picked.filter(e => planOf(d, e).short);
   const open = d.entries.length - picked.length;
   const nDone = gpt.filter(e => done[e.slug]).length;
   const top = el('div', 'tools');
   const send = el('button', 'go', 'Send to PC'); send.onclick = sendToPc; top.append(send);
-  list.append(el('p', 'note', 'ChatGPT cards: press Save art, open a new chat in your ChatGPT project, attach the art and send "go". Save the result, then press Add finished on the same card. Send to PC puts the picks and the finished images in one zip for fetch-art.bat.'), top);
+  list.append(el('p', 'note', 'ChatGPT cards: press Save art, open a new chat in your ChatGPT project, attach the art and send "go". A recompose card has Copy message: paste that in place of "go". Save the result, then press Add finished on the same card. Send to PC puts the picks and the finished images in one zip for fetch-art.bat.'), top);
   if (open) list.append(el('p', 'warn', `${open} cards have no pick yet.`));
+  list.append(el('p', short.length ? 'warn' : 'note', `Target ${dpi} DPI: ${Math.round(dpi * 2.5)} x ${Math.round(dpi * 3.5)} px a card. `
+    + (short.length ? `${short.length} fall short at the 4x cap: ${short.map(e => `${e.name} (${planOf(d, e).dpi})`).join(', ')}.` : picked.length ? 'Every picked card reaches it.' : '')));
 
   const h1 = el('h2', '', 'ChatGPT'); h1.append(el('span', '', `${nDone} of ${gpt.length} finished`));
   const g = el('div', 'jobs');
   for (const e of [...gpt.filter(e => !done[e.slug]), ...gpt.filter(e => done[e.slug])]) g.append(job(e));
   list.append(h1, gpt.length ? g : el('p', 'note', 'Nothing needs ChatGPT.'));
 
-  for (const [title, group, note] of [['Upscale on the PC', up, 'chaiNNer brings these to 600 DPI. Finished ChatGPT images land here too.'], ['Ready', ready, 'Card shape and 600 DPI already.']]) {
+  for (const [title, group, note] of [['Upscale on the PC', up, `The PC brings these toward ${dpi} DPI. Finished ChatGPT images land here too.`], ['Ready', ready, `Card shape and ${dpi} DPI already.`]]) {
     const h = el('h2', '', title); h.append(el('span', '', `${group.length} cards`));
     const wall = el('div', 'wall');
     for (const e of group) {
@@ -798,7 +883,7 @@ function renderWork() {
       const i = el('img'); i.loading = 'lazy'; i.alt = ''; b.append(i);
       if (f) finishedSrc(e.slug, i); else i.src = p.url;
       const sz = f ? `${f.w}x${f.h}, ChatGPT` : `${p.w}x${p.h}`;
-      b.append(el('span', 'plate', `${e.name} | ${sz}`));
+      b.append(el('span', 'plate', `${e.name} | ${sz}${title === 'Ready' ? '' : ' | ' + planText(planOf(d, e))}`));
       wall.append(b);
     }
     list.append(h, el('p', 'note', note), wall);
@@ -820,12 +905,16 @@ function job(e) {
   else b.append(el('div', 'empty', 'Finished image goes here'));
   pair.append(a, b);
   const t = el('b', '', (e.back_of ? 'BACK: ' : '') + (e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  const rec = isRec(d, e), text = rec && gptMessage(d, e);
+  const facts = el('span', 'note', `${rec ? `Recompose${sfxOf(d, e) ? ', sound effect' : ''}` : 'Framed'} | then ${planText(planOf(d, e))}`); facts.style.margin = '0';
   const acts = el('div', 'acts');
   const save = el('button', '', 'Save art'); save.onclick = () => saveArt(e, p);
+  if (text) { const cp = el('button', '', 'Copy message'); acts.append(cp);
+    cp.onclick = () => navigator.clipboard.writeText(text).then(() => msg(`${e.name}: message copied. Paste it in a new ChatGPT chat with the art.`), () => msg('This browser did not allow the copy.', true)); }
   const add = el('button', 'go', f ? 'Replace' : 'Add finished'); add.onclick = () => { addTarget = e.slug; $('finFile').click(); };
   acts.append(save, add);
   if (f) { const rm = el('button', '', 'Remove'); rm.onclick = () => { dropFinished(e.slug); persist(); renderWall(); }; acts.append(rm); }
-  box.append(pair, t, acts);
+  box.append(pair, t, facts, acts);
   return box;
 }
 // Every route saves the source file's own bytes: nothing is redrawn or re-encoded.
@@ -917,8 +1006,10 @@ async function sendToPc() {
 // ---------- export and import ----------
 function exportData() {
   const d = D();
-  return { schema: 'mtg-proxy-picks/v1', deck, list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
-    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, pick: d.picks[e.slug] || null, frame: frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
+  // v2 (2026-12-11): the deck's mode, theme and dpi, and each card's own mode and sound effect, both resolved, so
+  // the PC scripts read them as they are. A recompose card carries no frame: nothing is cropped or padded for it.
+  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
+    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, mode: modeOf(d, e), sfx: sfxOf(d, e), pick: d.picks[e.slug] || null, frame: isRec(d, e) ? null : frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
   const d = D(); const open = d.entries.filter(e => !d.picks[e.slug]).length;
@@ -931,7 +1022,7 @@ async function doExport() {
 }
 async function doImport(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { msg('That file is not a picks file.', true); return; }
-  if (!data || data.schema !== 'mtg-proxy-picks/v1' || !Array.isArray(data.cards)) { msg('That file is not a picks file.', true); return; }
+  if (!data || !/^mtg-proxy-picks\/v[12]$/.test(data.schema) || !Array.isArray(data.cards)) { msg('That file is not a picks file.', true); return; }
   if (!store.decks[data.deck] && typeof data.list === 'string') { msg(`Building ${data.deck} from the file's decklist...`); try { await buildDeck(data.deck, data.list); } catch (err) { msg(`Could not build ${data.deck}: ${err.message}`, true); return; } }
   const d = store.decks[data.deck];
   if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
@@ -939,6 +1030,16 @@ async function doImport(file) {
   for (const c of data.cards) for (const f of FLAGS) if (c[f] && d.entries.some(e => e.slug === c.slug)) (d[f] = d[f] || {})[c.slug] = true;
   for (const c of data.cards) if (c.frame && d.entries.some(e => e.slug === c.slug)) (d.frame = d.frame || {})[c.slug] = c.frame;
   for (const c of data.cards) if (typeof c.note === 'string' && c.note && d.entries.some(e => e.slug === c.slug)) (d.notes = d.notes || {})[c.slug] = c.note;
+  if (data.schema.endsWith('v2')) {   // the deck's settings, and each card that differs from them
+    const MODES = ['framed', 'recompose'], dpi = Number(data.dpi);
+    d.set = { ...setOf(d), ...(MODES.includes(data.mode) ? { mode: data.mode } : {}), ...(THEMES[data.theme] ? { theme: data.theme } : {}), ...(dpi >= 150 && dpi <= 2400 ? { dpi } : {}) };
+    for (const c of data.cards) {
+      const e = d.entries.find(x => x.slug === c.slug); if (!e) continue;
+      d.cmode = d.cmode || {}; d.sfx = d.sfx || {};
+      if (MODES.includes(c.mode) && c.mode !== d.set.mode) d.cmode[c.slug] = c.mode; else delete d.cmode[c.slug];
+      if (typeof c.sfx === 'boolean' && c.sfx !== autoSfx(e)) d.sfx[c.slug] = c.sfx ? 'on' : 'off'; else delete d.sfx[c.slug];
+    }
+  }
   persist(); openDeck(data.deck); msg(`Imported ${n} picks.`);
 }
 
@@ -980,7 +1081,7 @@ function frameSVG({ top, textless, legend, pt, dfc }) {
 function frameOf(d, e) { const p = d.picks[e.slug], f = (d.frame || {})[e.slug]; return p && f && f.k === p.k && RATIOS[f.r] ? f : null; }
 function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
 function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
-function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !(d.done || {})[e.slug] && !(f && f.lock)); }   // card-shape art too: the operator checks every frame (2026-12-09)
+function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !isRec(d, e) && !(d.done || {})[e.slug] && !(f && f.lock)); }   // card-shape art too: the operator checks every frame (2026-12-09)
 let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x, y, w, lock, s, ox, oy }
 const frH = () => fr.w / RATIOS[fr.r][0];
 const ratioOf = e => /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std';
@@ -1020,20 +1121,26 @@ function frDraw() {
   $('fbox').classList.toggle('locked', fr.lock);
   const on = { l: Math.abs(fr.x) < 1, r: Math.abs(fr.x + fr.w - fr.iw) < 1, t: Math.abs(fr.y) < 1, b: Math.abs(fr.y + h - fr.ih) < 1 };   // edges on the art's edges; 1 art px covers the whole-pixel rounding of a saved frame
   for (const k in on) $('fbox').classList.toggle('on-' + k, on[k]);
-  const ov = $('fover').checked && fr.r === 'std'; $('fov').hidden = !ov;
+  const ov = (fr.rec || $('fover').checked) && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {
     const e = fr.e, tl = !!(d.textless || {})[e.slug];
     $('fov').innerHTML = frameSVG({ top: cardTextTop(d, e), textless: tl, legend: /Legendary/.test(e.type),
       pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
+  if (fr.rec) {
+    const T = THEMES[setOf(d).theme];
+    $('ffacts').textContent = `ChatGPT redraws the whole art as a 5:7 card${T ? ` in the ${T.label} theme` : ' (this deck has no theme yet)'}. The overlay shows where the title bar and the text box will sit on the result. `
+      + `Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}. After ChatGPT (1060 x ${GPT_H}): ${planText(planOf(d, fr.e))}.`;
+    return;
+  }
   pvDraw();
   const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
   $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
-    + ` Frame ${W} x ${Math.round(h)} px, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= 1500 ? ', ready as it is.' : ', upscaled on the PC.'}`
+    + ` Frame ${W} x ${Math.round(h)} px, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= readyW(d) ? ', ready as it is.' : `, upscaled on the PC: ${planText(upPlan(h, setOf(d).dpi))}.`}`
     + (sides.length && fr.r !== 'std' ? ' ChatGPT cannot make this shape yet.' : '') + (fr.lock ? ' Locked.' : '')
     + ` ${d.entries.filter(e => needsFrame(d, e)).length} cards left to frame.`;
 }
-function frSave() { clearTimeout(frTimer); frTimer = null; const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
+function frSave() { clearTimeout(frTimer); frTimer = null; if (fr.rec) return; /* a recompose card has no frame to keep */ const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
 function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
 // Snap after a drag: each axis moves the box onto the art's matching edge (left to left, right to right, top to top,
 // bottom to bottom) when one is within SNAP screen pixels. Both axes in reach is a corner: it snaps on both at once.
@@ -1068,12 +1175,16 @@ function frZoom(m) {
 function showFrame() {
   const d = D(), e = cur, p = e && d.picks[e.slug];
   if (!p || !p.w) { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; return; }
-  if (fr && fr.e === e && fr.p.k === p.k) { fr.p = p; frDraw(); return; }
+  const rec = isRec(d, e);
+  if (fr && fr.e === e && fr.p.k === p.k && !!fr.rec === rec) { fr.p = p; frDraw(); return; }
   if (fr && frTimer) frSave();
   const o = e.opts.find(x => x.k === p.k), f = frameOf(d, e);
-  fr = { e, p, iw: p.w, ih: p.h, r: ratioOf(e), lock: false, ...(f || {}) };
-  if (!f) frDefault();
-  $('ftitle').textContent = `Frame on ${p.set} ${p.num}`;
+  // Recompose: nothing to set. The art sits whole in a locked 5:7 box, under the card overlay, as a guide.
+  fr = rec ? { e, p, iw: p.w, ih: p.h, r: 'std', lock: true, rec: true, ...wholeBox(p.w, p.h, 'std') }
+    : { e, p, iw: p.w, ih: p.h, r: ratioOf(e), lock: false, ...(f || {}) };
+  if (!f && !rec) frDefault();
+  $('frame').classList.toggle('rec', rec);
+  $('ftitle').textContent = `${rec ? 'Recompose' : 'Frame on'} ${p.set} ${p.num}`;
   $('fimg').src = p.url;
   $('fcard').src = o ? `https://cards.scryfall.io/normal/${o.back ? 'back' : 'front'}/${o.id[0]}/${o.id[1]}/${o.id}.jpg` : '';
   $('fratio').value = fr.r; $('flock').checked = fr.lock;
@@ -1087,7 +1198,7 @@ function showFrame() {
 function frameButton() {   // the header's jump to the frame panel: hidden until there is a pick, "Framed" once locked
   if (!cur) return;
   const d = D(), p = d.picks[cur.slug], f = frameOf(d, cur);
-  $('sframe').hidden = !(p && p.w); $('sframe').textContent = f && f.lock ? 'Framed ✓ ↓' : 'Frame ↓';
+  $('sframe').hidden = !(p && p.w); $('sframe').textContent = isRec(d, cur) ? 'Recompose ↓' : f && f.lock ? 'Framed ✓ ↓' : 'Frame ↓';
 }
 function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
 
@@ -1254,7 +1365,6 @@ const SYNC_KEY = 'mtgpp:sync', GIST_FILE = 'mtg-proxy-picker.json';
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch {}
 let syncState = 'Sync on', syncing = false, syncAgain = false, syncTimer = null;
 const saveSync = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {} };
-const SHARED = [...FLAGS, 'frame', 'notes'];   // per-card records that travel with the picks
 const shared = d => ({ list: d.list, picks: d.picks, updated: d.updated || 0, ...Object.fromEntries(SHARED.map(f => [f, d[f] || {}])) });
 async function gh(path, opts = {}) {
   const r = await fetch('https://api.github.com' + path, { ...opts, cache: 'no-store',
@@ -1330,7 +1440,7 @@ $('selgo').onclick = downloadSelected;
 for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug];
   // Textless moves the type line, so an unlocked frame is set by the rule again (a locked one stays).
   const p = d.picks[cur.slug], fo = frameOf(d, cur);
-  if (f === 'textless' && p && p.w && fo && !fo.lock) {
+  if (f === 'textless' && p && p.w && fo && !fo.lock && !isRec(d, cur)) {
     Object.assign(fo, Object.fromEntries(Object.entries(ruleBox(d, cur, p, fo.r)).map(([k, v]) => [k, Math.round(v)])));
     if (fr && fr.e === cur) { Object.assign(fr, ruleBox(d, cur, p, fr.r)); frFit(); }
   }
@@ -1350,9 +1460,20 @@ $('form').onsubmit = async ev => {
   if (!name || !text) return;
   if (store.decks[name] && !(await ask(`A deck named "${name}" exists. Replace its list and keep the picks that still match?`))) return;
   $('dlg').close(); $('save').disabled = true;
-  try { await buildDeck(name, text, true); $('form').reset(); openDeck(name); }
+  try { const diff = await buildDeck(name, text, true); $('form').reset(); openDeck(name); if (diff) msg(`List replaced. ${diffNote(diff)} Picks of the cards that stayed are kept.`); }
   catch (err) { msg(`The lookup stopped: ${err.message}. Check the connection and try again.`, true); progress(0, 0); }
   finally { $('save').disabled = false; }
+};
+$('editList').onclick = () => { $('dname').value = deck; $('dlist').value = D().list; $('dlg').showModal(); };
+for (const [id, T] of Object.entries(THEMES)) { const o = el('option', '', T.label); o.value = id; $('dtheme').append(o); }
+$('dmode').onchange = ev => setDeck('mode', ev.target.value);
+$('dtheme').onchange = ev => setDeck('theme', ev.target.value);
+$('ddpi').onchange = ev => { const v = Math.round(Number(ev.target.value)); if (v >= 150 && v <= 2400) setDeck('dpi', v); else { msg('The DPI is a number from 150 to 2400.', true); showSet(); } };
+// The card's own mode and sound effect: an empty choice follows the deck (mode) or the card's type (sound effect).
+for (const [id, key] of [['smode', 'cmode'], ['ssfx', 'sfx']]) $(id).onchange = ev => {
+  const d = D(); d[key] = d[key] || {};
+  if (ev.target.value) d[key][cur.slug] = ev.target.value; else delete d[key][cur.slug];
+  persist(); cardMode(); frameButton(); showFrame();
 };
 $('export').onclick = doExport;
 $('importBtn').onclick = () => $('importFile').click();
@@ -1360,7 +1481,7 @@ $('importFile').onchange = e => { if (e.target.files[0]) doImport(e.target.files
 $('finFile').onchange = e => { const f = e.target.files[0]; if (f && addTarget) addFinished(addTarget, f); e.target.value = ''; };
 $('refresh').onclick = async () => {
   $('refresh').disabled = true;
-  try { await buildDeck(deck, D().list, true); openDeck(deck); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
+  try { const diff = await buildDeck(deck, D().list, true); openDeck(deck); if (diff && (diff.added.length || diff.removed.length)) msg(`Refreshed. ${diffNote(diff)}`); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
   finally { $('refresh').disabled = false; }
 };
 // The quick route (operator, 2026-12-09): no hand framing. Every pick still on a Scryfall crop moves to the best
@@ -1393,7 +1514,7 @@ async function autoFrame() {
   d.frame = {};
   for (const e of todo) {
     const p = d.picks[e.slug], r = ratioOf(e);
-    if (!p.w) continue;
+    if (!p.w || isRec(d, e)) continue;
     const b = ruleBox(d, e, p, r);
     d.frame[e.slug] = { k: p.k, r, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), lock: false };
   }
