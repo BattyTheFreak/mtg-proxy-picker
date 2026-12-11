@@ -22,15 +22,15 @@ button{cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--
 button[disabled]{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--t0);outline-offset:2px}
 .band{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px max(3vw,16px) 10px;border-bottom:2px solid var(--line)}
-.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;max-width:1240px;margin:0 auto}
-.ring{width:84px;height:84px;position:relative}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
+.ring{width:46px;height:46px;position:relative}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 20px/1 Rubik,sans-serif;text-align:center}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 14px/1 Rubik,sans-serif;text-align:center}
 .ring b small{display:block;font:600 11px Inter;color:var(--mute)}
-h1{font:800 clamp(24px,5vw,40px)/1.05 Rubik,sans-serif;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.orbs{display:inline-flex}.orbs i{width:18px;height:18px;border-radius:50%;margin-inline-start:-5px;border:2px solid var(--bg)}
+h1{font:800 clamp(20px,4vw,30px)/1.05 Rubik,sans-serif;margin:0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
-#filters{flex-wrap:wrap}
+#filters{max-width:1240px;margin:0 auto}   /* one line that scrolls sideways on a phone */
+@media(min-width:900px){#filters{flex-wrap:wrap}}
 .chip{flex:none;border-radius:99px;min-height:38px;padding:0 14px;font-size:14px}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.add{border-style:dashed}
@@ -49,8 +49,27 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .slot .plate{position:absolute;left:6px;right:6px;bottom:6px;background:#0d0b16d9;color:#fff;border-radius:8px;padding:4px 6px;font:600 12px/1.25 Inter;text-align:start}
 .slot .badge{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font:800 12px Rubik;background:#0d0b16d9;color:#fff;padding:0 6px}
-.slot.done .badge{background:var(--G);color:#062b16}
-.slot.done.gpt .badge{background:var(--t2)}.slot.done.upscale .badge{background:var(--t1);color:#fff}
+.slot.done .badge{background:var(--sc);color:#0d0b16;padding:0}
+.slot.done{box-shadow:0 5px 0 var(--sc)}
+.badge svg,.chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* The deck's steps, one colour each: the pipeline bar, its tags, and each tile's edge and badge. */
+.s-open{--sc:var(--t3)}.s-frame{--sc:var(--B)}.s-gpt{--sc:var(--t2)}.s-upscale{--sc:var(--t1)}.s-ready{--sc:var(--G)}.s-pc{--sc:#12a05c}
+#pipe{display:flex;gap:2px;height:18px;border-radius:9px;overflow:hidden;max-width:1240px;margin:8px auto 2px}
+#pipe:empty{display:none}
+#pipe button{min-height:0;min-width:8px;border:0;border-radius:0;padding:0;background:var(--sc)}
+#pipe button.dim{opacity:.3}
+.chip.st{border-color:var(--sc);display:inline-flex;align-items:center;gap:6px}
+.chip.st.on{background:var(--sc);border-color:var(--sc);color:#0d0b16}
+#deckBtn{border:0;background:none;padding:0;min-height:36px;max-width:100%;font:inherit;display:flex;align-items:center;gap:6px;text-align:start}
+#deckName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#deckBtn i{font:600 16px Inter;color:var(--mute)}
+#dtag{display:block;font:600 12px/1.3 Inter;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menuBtn{width:44px;padding:0;font-size:24px;line-height:1}
+dialog.menu{border:0;border-radius:18px 18px 0 0;background:var(--panel);color:var(--ink);width:min(560px,100vw);max-width:100vw;margin:auto auto 0;padding:14px 16px max(14px,env(safe-area-inset-bottom));max-height:88dvh}
+dialog.menu::backdrop{background:#07060ccc}
+dialog.menu h4{margin:6px 0 2px;font:800 15px Rubik,sans-serif}
+dialog.menu .chips{flex-wrap:wrap}
+@media(min-width:700px){dialog.menu{margin:auto;border-radius:18px}}
 .slot.sel{box-shadow:0 0 0 4px var(--t0)}.slot.sel .badge{background:var(--t0);color:#1d1a2b}
 .slot.mute{opacity:.45}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px max(3vw,16px) max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
@@ -196,40 +215,50 @@ dialog.form label{display:block;margin:10px 0 4px;font-weight:600}
 dialog.form input,dialog.form textarea{width:100%;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
 dialog.form textarea{height:38vh}
 @media(prefers-reduced-motion:no-preference){.slot,.tile{transition:transform .12s}.slot:active,.tile:active{transform:scale(.96)}}
-@media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ring{width:68px;height:68px}}
+@media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>
 </head>
 <body>
 <div class="band">
   <div class="top">
-    <div class="ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="arc" cx="18" cy="18" r="15.5" fill="none" stroke="url(#mana)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/><defs><linearGradient id="mana"><stop offset="0" stop-color="#f6dd8a"/><stop offset=".25" stop-color="#3c9dff"/><stop offset=".5" stop-color="#a66cf0"/><stop offset=".75" stop-color="#ff5a3c"/><stop offset="1" stop-color="#2fcf78"/></linearGradient></defs></svg><b id="count">0<small>of 0</small></b></div>
+    <div class="ring" id="ringBtn" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="arc" cx="18" cy="18" r="15.5" fill="none" stroke="url(#mana)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/><defs><linearGradient id="mana"><stop offset="0" stop-color="#f6dd8a"/><stop offset=".25" stop-color="#3c9dff"/><stop offset=".5" stop-color="#a66cf0"/><stop offset=".75" stop-color="#ff5a3c"/><stop offset="1" stop-color="#2fcf78"/></linearGradient></defs></svg><b id="count">0<small>of 0</small></b></div>
     <div>
-      <h1>Proxy Art Picker <span class="orbs" aria-hidden="true"><i style="background:var(--W)"></i><i style="background:var(--U)"></i><i style="background:var(--B)"></i><i style="background:var(--R)"></i><i style="background:var(--G)"></i></span></h1>
-      <div class="chips" id="decks" aria-label="Decks"></div>
-      <div class="chips" id="filters" aria-label="Show"></div>
+      <h1><button id="deckBtn" aria-haspopup="dialog" aria-label="Decks and deck tools"><span id="deckName">Proxy Art Picker</span><i aria-hidden="true">▾</i></button></h1>
+      <span id="dtag"></span>
     </div>
+    <button id="menuBtn" aria-haspopup="dialog" aria-label="Decks and deck tools">⋯</button>
   </div>
+  <div id="pipe" aria-label="Where the deck's cards are"></div>
+  <div class="chips" id="filters" aria-label="Show"></div>
 </div>
 <main>
   <p class="note" id="msg" aria-live="polite"></p>
   <div class="bar" id="pbar" hidden><i id="pfill"></i></div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <input type="file" id="finFile" accept="image/*" hidden>
+  <div id="list"></div>
+</main>
+<!-- Everything about decks that is not a card: any button in here closes the menu, the settings do not. -->
+<dialog class="menu" id="menu" aria-label="Decks and deck tools">
+  <h4>Decks</h4>
+  <div class="chips" id="decks" aria-label="Decks"></div>
+  <h4 id="menuDeck">This deck</h4>
+  <div class="tools" id="dset" hidden aria-label="Deck settings">
+    <label class="dl" title="Framed: you set the card frame on each art, and the most of the original stays. Recompose: ChatGPT redraws the whole art as a 5:7 card in the theme.">Mode <select id="dmode"><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
+    <label class="dl" id="dthemeL" title="The look every recompose card is redrawn in">Theme <select id="dtheme"></select></label>
+    <label class="dl" title="The print resolution this deck aims at. The PC upscales each card toward it, never past 4x.">Target DPI <input id="ddpi" type="number" min="150" max="2400" step="50" inputmode="numeric"></label>
+  </div>
   <div class="tools" id="tools" hidden>
     <button id="export">Export picks</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
     <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal and extended art whole between the title bar and the type line, shrunk to fit, full art whole and centred on the card">Frame all by rule</button>
     <button id="editList" title="Change the decklist: picks of cards still in the list stay">Edit list</button>
+    <button id="selBtn">Select to download</button>
     <button id="del">Delete deck</button>
-    <input type="file" id="importFile" accept=".json,application/json" hidden>
-    <input type="file" id="finFile" accept="image/*" hidden>
   </div>
-  <div class="tools" id="dset" hidden aria-label="Deck settings">
-    <label class="dl" title="Framed: you set the card frame on each art, and the most of the original stays. Recompose: ChatGPT redraws the whole art as a 5:7 card in the theme.">Mode <select id="dmode"><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
-    <label class="dl" id="dthemeL" title="The look every recompose card is redrawn in">Theme <select id="dtheme"></select></label>
-    <label class="dl" title="The print resolution this deck aims at. The PC upscales each card toward it, never past 4x.">Target DPI <input id="ddpi" type="number" min="150" max="2400" step="50" inputmode="numeric"></label>
-  </div>
-  <div id="list"></div>
-</main>
+  <div class="acts"><button id="menuClose">Close</button></div>
+</dialog>
 <div class="selbar" id="selbar" hidden><b id="selcount"></b><button id="selall">Select all shown</button><button id="selclear">Clear</button><button class="go" id="selgo">Download</button></div>
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
@@ -606,18 +635,40 @@ function renderChips() {
   const add = el('button', 'chip add', '+ New deck'); add.onclick = () => { $('form').reset(); $('dlg').showModal(); }; box.append(add);
   const sy = el('button', 'chip add', sync.token ? syncState : 'Sync devices');
   sy.onclick = () => { $('syncTok').value = ''; $('syncDlg').showModal(); }; box.append(sy);
-  const f = $('filters'); f.replaceChildren();
-  if (!deck) { $('dset').hidden = true; return; }
+  const f = $('filters'), pipe = $('pipe'); f.replaceChildren(); pipe.replaceChildren();
+  $('deckName').textContent = deck || 'Proxy Art Picker'; $('menuDeck').hidden = !deck;
+  if (!deck) { $('dset').hidden = true; $('dtag').textContent = 'Open the menu to make a deck'; return; }
   showSet();
-  const d = D(), n = k => d.entries.filter(e => laneOfEntry(d, e) === k).length;
-  for (const [k, t] of [['all', 'All cards'], ['open', 'Still to pick'], ['done', 'Picked'], ['gpt', `ChatGPT ${n('gpt')}`], ['upscale', `Upscale ${n('upscale')}`], ['ready', `Ready ${n('ready')}`], ['frame', `To frame ${d.entries.filter(e => needsFrame(d, e)).length}`], ['work', 'Work'], ['status', 'Status']]) {
-    const b = el('button', 'chip' + (filter === k ? ' on' : ''), t);
-    b.onclick = () => { filter = k; renderChips(); renderWall(); }; f.append(b);
+  const d = D(), s = setOf(d), n = Object.fromEntries(STEPS.map(([k]) => [k, 0]));
+  for (const e of d.entries) n[stepOf(d, e)]++;
+  $('dtag').textContent = `${d.entries.length - n.open} of ${d.entries.length} picked | ${s.mode === 'recompose' ? `Recompose${THEMES[s.theme] ? ': ' + THEMES[s.theme].label : ''}` : 'Framed'} | ${s.dpi} DPI`;
+  $('menuDeck').textContent = `This deck: ${deck}`;
+  const go = k => { filter = k; renderChips(); renderWall(); };
+  const isStep = STEPS.some(([k]) => k === filter);
+  // The bar: one segment a step, as wide as its share of the deck. A tap shows that step; a second tap shows all.
+  for (const [k, t] of STEPS) if (n[k]) {
+    const b = el('button', `s-${k}` + (isStep && filter !== k ? ' dim' : '')); b.style.flex = n[k];
+    b.setAttribute('aria-label', `${t}: ${n[k]} cards`); b.onclick = () => go(filter === k ? 'all' : k); pipe.append(b);
   }
-  if (filter !== 'work' && filter !== 'status') {
-    const s = el('button', 'chip add' + (selecting ? ' on' : ''), selecting ? 'Done selecting' : 'Select to download');
-    s.onclick = () => { selecting = !selecting; sel.clear(); mq = []; renderChips(); renderWall(); }; f.append(s);
+  if (selecting) { const x = el('button', 'chip add on', 'Done selecting'); x.onclick = toggleSelect; f.append(x); }
+  for (const [k, t, step] of [['all', `All ${d.entries.length}`], ...STEPS.filter(([k]) => n[k] || filter === k).map(([k, t]) => [k, `${t} ${n[k]}`, true]), ['work', 'Work'], ['status', 'Status']]) {
+    const b = el('button', 'chip' + (step ? ` st s-${k}` : '') + (filter === k ? ' on' : ''));
+    if (step && ICON[k]) b.innerHTML = ICON[k];
+    b.append(t); b.onclick = () => go(k); f.append(b);
   }
+  const on = f.querySelector('.on:not(.add)'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function toggleSelect() { selecting = !selecting; sel.clear(); mq = []; if (selecting && (filter === 'work' || filter === 'status')) filter = 'all'; renderChips(); renderWall(); }
+// A card's next step, one for each card: what the bar, its tags and each tile's colour show.
+const STEPS = [['open', 'To pick'], ['frame', 'To frame'], ['gpt', 'ChatGPT'], ['upscale', 'Upscale'], ['ready', 'Ready'], ['pc', 'On the PC']];
+const svg = p => `<svg viewBox="0 0 20 20" aria-hidden="true">${p}</svg>`;
+const ICON = { frame: svg('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>'), gpt: svg('<path d="M10 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
+  upscale: svg('<path d="M10 16V4M5 9l5-5 5 5"/>'), ready: svg('<path d="M4 10l4 4 8-8"/>'), pc: svg('<path d="M3 4h14v9H3zM7 17h6M10 13v4"/>') };
+// 'pc': the status file says the PC has gone past the pick (generated, approved, upscaled, framed, in the PDF).
+function stepOf(d, e) {
+  if (!d.picks[e.slug]) return 'open';
+  if (!['open', 'picked'].includes(stageOf(d, e))) return 'pc';
+  return needsFrame(d, e) ? 'frame' : laneOfEntry(d, e);
 }
 function openDeck(name) {
   deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
@@ -659,15 +710,15 @@ function deckNote(d) {
 function ring() {
   const d = D(), done = d ? Object.keys(d.picks).length : 0, n = d ? d.entries.length : 0;
   $('arc').setAttribute('stroke-dasharray', `${n ? 100 * done / n : 0} 100`);
-  $('count').replaceChildren(document.createTextNode(String(done)), el('small', '', `of ${n}`));
+  $('count').textContent = n ? String(done) : '';   // "of n" is in the line under the deck's name
 }
 function renderWall() {
   ring();
   const list = $('list'); list.replaceChildren();
   const d = D();
-  if (!d) { list.append(el('p', 'note', 'Press "+ New deck" and paste a decklist to start.')); return; }
+  if (!d) { list.append(el('p', 'note', 'Open the menu at the top, press "+ New deck" and paste a decklist to start.')); return; }
   if (filter === 'work' || filter === 'status') { selecting = false; shownSlugs = []; renderSel(); if (filter === 'work') renderWork(); else renderStatus(); return; }
-  const show = e => filter === 'all' || (filter === 'open' ? !d.picks[e.slug] : filter === 'done' ? Boolean(d.picks[e.slug]) : filter === 'frame' ? needsFrame(d, e) : laneOfEntry(d, e) === filter);
+  const show = e => filter === 'all' || stepOf(d, e) === filter;
   shownSlugs = d.entries.filter(e => show(e) && d.picks[e.slug]).map(e => e.slug);
   renderSel();
   for (const [title, group] of [['Cards', d.entries.filter(e => e.kind === 'card')], ['Tokens and extras', d.entries.filter(e => e.kind !== 'card')]]) {
@@ -679,14 +730,15 @@ function renderWall() {
   }
 }
 function slot(e) {
-  const d = D(), p = d.picks[e.slug], lane = laneOfEntry(d, e), on = sel.has(e.slug);
-  const b = el('button', 'slot' + (p ? ` done ${lane}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
-  b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? `, picked, ${LANES[lane]}` : `, ${e.opts.length} arts`}`);
+  const d = D(), p = d.picks[e.slug], step = stepOf(d, e), on = sel.has(e.slug);
+  const b = el('button', 'slot' + (p ? ` done s-${step}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
+  b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? `, picked, ${STEPS.find(s => s[0] === step)[1]}` : `, ${e.opts.length} arts`}`);
   if (selecting) b.setAttribute('aria-pressed', String(on));
   if (e.back_of) b.classList.add('back');
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && p.url) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = p.url; b.append(i); }
-  b.append(el('span', 'badge', on ? '✓' : p ? LANES[lane] : String(e.opts.length)), el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if (p && !on) badge.innerHTML = ICON[step];
+  b.append(badge, el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
   b.onclick = () => {
     if (!selecting) { openSheet(e); if (filter === 'frame') toFrame(); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
@@ -832,7 +884,7 @@ const baseLane = (d, e) => {
 };
 // A finished ChatGPT image goes to upscaling, as in the Work view.
 const laneOfEntry = (d, e) => { const b = baseLane(d, e); return b && (d.done || {})[e.slug] ? 'upscale' : b; };
-const LANES = { gpt: 'GPT', upscale: 'UP', ready: 'OK' };
+
 // The height the PC upscales from: the finished image, ChatGPT's result to come, a locked crop, or the art itself.
 function planOf(d, e) {
   const p = d.picks[e.slug], f = frameOf(d, e), done = (d.done || {})[e.slug];
@@ -1554,6 +1606,9 @@ $('auto').onclick = async () => {
   try { await autoFrame(); } catch (err) { msg(`Framing stopped: ${err.message}.`, true); progress(0, 0); }
   finally { $('auto').disabled = false; }
 };
+$('deckBtn').onclick = $('menuBtn').onclick = () => $('menu').showModal();
+$('menu').addEventListener('click', ev => { if (ev.target === $('menu') || ev.target.closest('button')) $('menu').close(); });   // any button, or the backdrop
+$('selBtn').onclick = toggleSelect;
 $('del').onclick = async () => {
   if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
   idbDo('readwrite', s => s.delete(IDBKeyRange.bound(deck + '/', deck + '/￿'))).catch(() => {});
