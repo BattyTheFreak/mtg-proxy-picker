@@ -487,7 +487,8 @@ async function buildDeck(name, text, keepPicks) {
   const qtyOf = c => qty.get(c.name.toLowerCase()) || qty.get(c.name.split(' // ')[0].toLowerCase()) || 1;
   const roots = [], basics = [];   // roots: {card, kind, made_by, qty}
   for (const c of found) {
-    // The operator plays one fixed full-art basic everywhere, so basics are never picked.
+    // The operator plays one fixed full-art basic everywhere (BASICS), so basics are never picked: the deck shows
+    // them as done, the export carries their counts, and the PC adds its own files to the print sheets.
     if (/^Basic\b/.test(c.type_line || '')) { basics.push(`${qtyOf(c)} ${c.name}`); continue; }
     roots.push({ card: c, kind: 'card', qty: qtyOf(c) });
   }
@@ -728,7 +729,7 @@ function deckNote(d) {
   const bad = d.notFound && d.notFound.length;
   msg([d.v >= 3 ? '' : 'Press Refresh from Scryfall once: the page now finds mtgpics art by card name (tokens, back faces, more sets).',
     bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
-    d.basics && d.basics.length ? `Basics left out (you use your own): ${d.basics.join(', ')}.` : ''].filter(Boolean).join(' '), bad);
+    ].filter(Boolean).join(' '), bad);
 }
 function ring() {
   const d = D(), done = d ? Object.keys(d.picks).length : 0, n = d ? d.entries.length : 0;
@@ -751,7 +752,21 @@ function renderWall() {
     for (const e of vis) wall.append(slot(e));
     list.append(h, wall);
   }
+  if (filter === 'all' && d.basics && d.basics.length) {
+    const h = el('h2', '', 'Basic lands'); h.append(el('span', '', 'your fixed set, ready to print'));
+    const wall = el('div', 'wall');
+    for (const line of d.basics) {
+      const name = line.replace(/^\d+ /, ''), b = el('div', 'slot done s-ready'), badge = el('span', 'badge');
+      if (BASICS[name]) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = `${API}/cards/dmu/${BASICS[name]}?format=image&version=art_crop`; b.append(i); }
+      badge.innerHTML = ICON.ready; b.append(badge, el('span', 'plate', line.replace(' ', 'x ')));
+      wall.append(b);
+    }
+    list.append(h, wall);
+  }
 }
+// The operator's basics for every deck: the stained-glass full-art lands of Dominaria United. The PC holds the
+// print files (scripts/basics.py); the page only shows the art.
+const BASICS = { Plains: 277, Island: 278, Swamp: 279, Mountain: 280, Forest: 281 };
 function slot(e) {
   const d = D(), p = d.picks[e.slug], step = stepOf(d, e), on = sel.has(e.slug);
   const b = el('button', 'slot' + (p ? ` done s-${step}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
@@ -1112,7 +1127,7 @@ function exportData() {
   const d = D();
   // v2 (2026-12-11): the deck's mode, theme and dpi, and each card's own mode and sound effect, both resolved, so
   // the PC scripts read them as they are. A recompose card carries no frame: nothing is cropped or padded for it.
-  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
+  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), basics: d.basics || [], list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
     cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, mode: modeOf(d, e), sfx: sfxOf(d, e), pick: d.picks[e.slug] || null, frame: isRec(d, e) ? null : frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
