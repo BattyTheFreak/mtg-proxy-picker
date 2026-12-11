@@ -169,7 +169,8 @@ h2 span{font:600 13px Inter;color:var(--mute)}
    Sizes inside are cqw of the cut card's width; Beleren and Plantin load only on localhost (their licences), see pvFonts. */
 #fprev{flex:none;height:100%;aspect-ratio:2964/4140;position:relative;overflow:hidden;border-radius:5.06%/3.62%;container-type:inline-size;cursor:zoom-in;
   background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2);--pvn:PxBel,'Crimson Pro',serif;--pvr:PxPlan,'Crimson Pro',serif}
-#fprev.big{position:fixed;inset:0;margin:auto;height:94dvh;max-width:96vw;z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
+#fprev.big{position:fixed;inset:0;margin:auto;height:auto;width:min(96vw,calc(94dvh*2964/4140));   /* width leads: a narrow phone screen once squeezed the card out of shape */
+z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
 #fprev>img{position:absolute;max-width:none;pointer-events:none}
 #fprev svg{position:absolute;inset:0;width:100%;height:100%}
 #fprev .t{position:absolute;color:#fff;display:flex;align-items:center;white-space:nowrap;text-shadow:0 0 .3cqw #000}
@@ -1066,7 +1067,7 @@ async function doImport(file) {
       if (typeof c.sfx === 'boolean' && c.sfx !== autoSfx(e)) d.sfx[c.slug] = c.sfx ? 'on' : 'off'; else delete d.sfx[c.slug];
     }
   }
-  persist(); openDeck(data.deck); msg(`Imported ${n} picks.`);
+  openDeck(data.deck); persist(); msg(`Imported ${n} picks.`);   // open first: persist stamps the open deck as changed, and sync sends only a stamped deck
 }
 
 // ---------- framing: the operator sets where the card's frame sits on the picked art ----------
@@ -1162,7 +1163,8 @@ function frDraw() {
   pvDraw();
   const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
   $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
-    + ` Frame ${W} x ${Math.round(h)} px, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= readyW(d) ? ', ready as it is.' : `, upscaled on the PC: ${planText(upPlan(h, setOf(d).dpi))}.`}`
+    // ponytail: DPI, lanes and the upscale plan assume the 5:7 card; a tall or wide frame fills only part of its card, so no figure is given
+    + ` Frame ${W} x ${Math.round(h)} px` + (fr.r !== 'std' ? '. No DPI or upscale plan for this shape: the page works those out for 5:7 cards only.' : `, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= readyW(d) ? ', ready as it is.' : `, upscaled on the PC: ${planText(upPlan(h, setOf(d).dpi))}.`}`)
     + (sides.length && fr.r !== 'std' ? ' ChatGPT cannot make this shape yet.' : '') + (fr.lock ? ' Locked.' : '')
     + ` ${d.entries.filter(e => needsFrame(d, e)).length} cards left to frame.`;
 }
