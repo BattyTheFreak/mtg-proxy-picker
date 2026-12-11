@@ -137,25 +137,45 @@ dialog.menu .chips{flex-wrap:wrap}
 .zt{display:flex;gap:10px;align-items:center;font:800 18px Rubik,sans-serif}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
 /* the frame panel: in the card sheet, under the arts, for the picked art */
-.fr{max-width:1240px;margin:0 auto;padding:12px max(3vw,16px);border-top:2px solid var(--line);scroll-margin-top:12px}
+.fr{max-width:1240px;margin:0 auto;padding:8px max(3vw,16px) 0;scroll-margin-top:12px}
 @media(max-width:600px){.tl{padding:0 10px;font-size:14px}}
-.fr h4{font:800 20px Rubik,sans-serif;margin:0 0 4px}
-.fr .fwrap{display:flex;margin:8px 0;height:min(72vh,820px);gap:10px}
-/* PC: the frame panel takes the whole width, and the stage and preview fill the screen with the buttons still in view */
-@media(min-width:1000px) and (pointer:fine){.fr{max-width:none}.fr .fwrap{height:max(460px,calc(100vh - 330px));gap:14px}.fr .fstage{cursor:grab}.fr .fstage:active{cursor:grabbing}}
+/* The card workspace, phone first: the stage with the preview and the printed card beside it, fact tags, one row
+   of zoom and nudge, one row of switches, one row of presets, then the art strip. Rows scroll sideways, never wrap. */
+.fr h4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* the card's name is in the header */
+.fr .fwrap{display:grid;grid-template-columns:minmax(0,1fr) 30%;gap:8px;height:36dvh;min-height:250px;margin:0 0 6px}
+.fside{display:flex;flex-direction:column;gap:6px;min-height:0}
+.fside #fprev{height:auto;width:100%}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;min-height:28px}
+.fact{font:600 12px/1.2 Inter,sans-serif;padding:5px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
+.fact.ok{border-color:var(--G);color:var(--G)}.fact.gpt{border-color:var(--t2);color:var(--t2)}.fact.up{border-color:var(--t1);color:var(--t1)}.fact.bad{border-color:var(--red);color:var(--red)}
+.ftog,.fr>.fctl{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}
+.ftog>*,.fr>.fctl>*{flex:none}
+.fr.rec .fonly{display:none}
+.sheet.haspick .tabs,.sheet.haspick .sbody>.note{display:none}
+.sheet.haspick .sbody{padding-bottom:6px}
+.sheet.haspick .strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.sheet.haspick .strip .tier,.sheet.haspick .strip .grid{display:contents}
+.sheet.haspick .strip .tier>h4,.sheet.haspick .strip .tier>p{display:none}
+.sheet.haspick .strip .tile{flex:none;width:104px}
+.sheet.haspick .strip .tile .meta{font-size:11px;padding:4px 6px}
+.sheet.haspick .strip .tile .meta b,.sheet.haspick .strip .tile .meta .src,.sheet.haspick .strip .tile .meta br{display:none}
+.more summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.sbar{position:fixed;left:0;right:0;bottom:0;z-index:2;background:var(--bg);padding:8px max(3vw,16px) max(8px,env(safe-area-inset-bottom));border-top:2px solid var(--line)}
+.sheet .cctl{padding-bottom:84px}
+/* PC: the stage takes the height the screen has left; the preview and the printed card stand beside it at full height */
+@media(min-width:900px){.fr{max-width:none}.fr .fwrap{height:max(420px,calc(100dvh - 380px));grid-template-columns:minmax(0,1fr) auto;gap:14px}.fside{flex-direction:row}
+  .fside #fprev{height:100%;width:auto}.fside .fref{height:100%}.fside .fref img{width:auto;height:100%}.fr .fstage{cursor:grab}.fr .fstage:active{cursor:grabbing}}
 /* A touch on the art scrolls or pinch-zooms the page (the nudge buttons move the box); a mouse drags the box and the wheel zooms. */
 .fr .fstage{flex:1 1 auto;min-width:0;position:relative;overflow:hidden;border-radius:12px;outline-offset:2px;
   background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/24px 24px var(--panel2)}   /* checks: blank, ChatGPT paints it */
-.fpad{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 10px}
-.fzoom{display:flex;flex-direction:column;gap:8px}
-.fnudge{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:2px}
-.fnudge button{padding:0;min-height:0;font-size:15px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#fnu{grid-area:1/2}#fnl{grid-area:2/1}#fnr{grid-area:2/3}#fnd{grid-area:3/2}
-.fzoom button{width:60px;min-height:60px;font-size:28px;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.fref{flex:none;padding:0;border-radius:8px;overflow:hidden;background:none;border:2px solid var(--line)}
-.fref img{display:block;height:136px;width:auto}
-.fopts{display:flex;flex-direction:column;gap:8px}
-.cctl{max-width:1240px;margin:0 auto;padding:12px max(3vw,16px) 110px;border-top:2px solid var(--line);display:grid;gap:10px}
+.fpad{display:flex;gap:8px;margin:0 0 8px}
+.fzoom,.fnudge{display:flex;gap:6px;flex:1}
+.fnudge{flex:2}
+.fpad button{flex:1;padding:0;min-height:46px;font-size:18px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.fzoom button{font-size:26px}
+.fref{flex:0 1 auto;min-height:0;padding:0;border-radius:8px;overflow:hidden;background:none;border:2px solid var(--line)}
+.fref img{display:block;width:100%;height:100%;object-fit:contain}
+.cctl{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px);display:grid;gap:6px}
 .cctl .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cctl button{min-height:44px}
 .cctl #fnext{flex:1 1 220px;font-size:17px}
@@ -180,7 +200,6 @@ dialog.menu .chips{flex-wrap:wrap}
 #fov .b{fill:#000;fill-opacity:.5;stroke:#fff;stroke-opacity:.85;stroke-width:6}
 #fov .cut{fill:none;stroke:#fff;stroke-width:8;stroke-dasharray:40 28}
 #fov text{fill:#fff;font:600 84px Inter,sans-serif;dominant-baseline:middle}
-.fr #ffacts{margin:0;font-size:14px;min-height:42px}
 .fr .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fr .fctl button,.fr .fctl select{min-height:44px}
 .fr .fctl select{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
@@ -197,10 +216,6 @@ z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
 #fprev .mc{justify-content:flex-end;gap:.25cqw}#fprev .mc img{height:4.2cqw}
 #fprev .rt{position:absolute;color:#fff;font-family:var(--pvr);line-height:1.08;padding:.9cqw 1.4cqw;box-sizing:border-box;overflow:hidden;text-shadow:0 0 .3cqw #000}
 #fprev .rt p{margin:0 0 .35em}#fprev .rt .pvs1{float:right;width:0;height:calc(100% - 4.8cqw)}#fprev .rt .pvs2{float:right;clear:right;width:19%;height:4.8cqw}   /* keeps text off the P/T box */#fprev .rt img{height:.82em;vertical-align:-.08em;margin:0 .03em}
-/* Phone: the stage, then the preview beside the zoom and nudge buttons, so the card shows while the box moves */
-@media(max-width:700px){.fr{display:grid;grid-template-columns:auto 1fr;column-gap:12px}.fr>*,.fr .fpad>*{grid-column:1/-1}.fr .fwrap,.fr .fpad{display:contents}
-  .fr .fstage{grid-column:1/-1;height:44vh;margin:8px 0}#fprev{grid-column:1;grid-row:span 2;height:260px;align-self:start}.fr .fzoom{grid-column:2;flex-direction:row}.fr .fnudge{grid-column:2}
-  .fr .fref{grid-column:1;justify-self:start;margin-top:10px}.fr .fopts{grid-column:2;margin-top:10px;flex-direction:column}}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
 /* deck and card settings: a labelled select or number box */
 .dl{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;white-space:nowrap}
@@ -209,6 +224,7 @@ z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
 .dl input{width:84px}
 /* a recompose card: the art whole in the 5:7 shape with the card overlay, nothing to move */
 .fr.rec .fpad,.fr.rec>.fctl,.fr.rec #fprev{display:none}
+.fr>.fctl{flex-wrap:nowrap}
 dialog.form{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
 dialog.form::backdrop{background:#07060ccc}
 dialog.form label{display:block;margin:10px 0 4px;font-weight:600}
@@ -263,43 +279,50 @@ dialog.form textarea{height:38vh}
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><h3 id="stitle"></h3><button id="sframe" hidden>Frame</button><button id="sclose">Done</button></div>
+    <div class="row1"><button id="sclose" aria-label="Back to the deck">←</button><h3 id="stitle"></h3><button id="sframe" hidden>Frame</button></div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
-  <div class="sbody" id="sbody"></div>
+  <!-- The workspace of a picked card, top to bottom: stage with the preview and the printed card beside it, facts,
+       the box's controls, the art strip (#sbody), the card's note and settings, the bar that stays in view. -->
   <section class="fr" id="frame" hidden aria-labelledby="ftitle">
     <h4 id="ftitle">Frame</h4>
-    <p class="note" id="ffacts"></p>
     <div class="fwrap">
       <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the nudge buttons below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
-      <div id="fprev" role="button" tabindex="0" aria-label="Preview of the finished card: tap to enlarge"></div>
-    </div>
-    <div class="fpad">
-      <div class="fzoom"><button id="fin" aria-label="Zoom in: smaller box">+</button><button id="fout" aria-label="Zoom out: bigger box">−</button></div>
-      <div class="fnudge" aria-label="Nudge the box"><button id="fnu" aria-label="Nudge up">▲</button><button id="fnl" aria-label="Nudge left">◀</button><button id="fnr" aria-label="Nudge right">▶</button><button id="fnd" aria-label="Nudge down">▼</button></div>
-      <button class="fref" id="fcardbtn" aria-label="Enlarge the printed card"><img id="fcard" alt="The printed card"></button>
-      <div class="fopts">
-        <label class="tl"><input type="checkbox" id="fsnap"> Snap to art</label>
-        <label class="tl"><input type="checkbox" id="fover" checked> Card overlay</label>
-        <label class="tl"><input type="checkbox" id="flock"> Lock</label>
+      <div class="fside">
+        <div id="fprev" role="button" tabindex="0" aria-label="Preview of the finished card: tap to enlarge"></div>
+        <button class="fref" id="fcardbtn" aria-label="Enlarge the printed card"><img id="fcard" alt="The printed card"></button>
       </div>
     </div>
-    <div class="fctl">
-      <select id="fratio" aria-label="Card shape"></select>
-      <button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button><button class="go" id="fband" title="The rule: normal and extended art whole between the title bar and the type line, shrunk to fit; full art whole and centred on the card">Whole art, centred</button>
+    <div class="facts" id="ffacts" aria-live="polite"></div>
+    <div class="fpad">
+      <div class="fzoom"><button id="fout" aria-label="Zoom out: bigger box">−</button><button id="fin" aria-label="Zoom in: smaller box">+</button></div>
+      <div class="fnudge" aria-label="Nudge the box"><button id="fnl" aria-label="Nudge left">◀</button><button id="fnu" aria-label="Nudge up">▲</button><button id="fnd" aria-label="Nudge down">▼</button><button id="fnr" aria-label="Nudge right">▶</button></div>
     </div>
-  </section>
-  <section class="cctl" id="cctl" aria-label="This card">
-    <div class="fctl">
+    <div class="ftog">
+      <label class="tl fonly"><input type="checkbox" id="flock"> Lock</label>
+      <label class="tl fonly"><input type="checkbox" id="fsnap"> Snap</label>
+      <label class="tl fonly"><input type="checkbox" id="fover" checked> Overlay</label>
       <label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label>
       <label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label>
-      <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
-      <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
     </div>
-    <label class="nlab" for="snote">Notes</label>
-    <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
-    <div class="fctl"><button id="sdone">Done</button><button class="go" id="fnext">Lock and next card</button></div>
+    <div class="fctl">
+      <button class="go" id="fband" title="The rule: normal and extended art whole between the title bar and the type line, shrunk to fit; full art whole and centred on the card">By rule</button><button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button>
+      <select id="fratio" aria-label="Card shape"></select>
+    </div>
+  </section>
+  <div class="sbody" id="sbody"></div>
+  <section class="cctl" id="cctl" aria-label="This card">
+    <details class="more" id="smore">
+      <summary>Note and card settings<span id="snoteDot" hidden> •</span></summary>
+      <div class="fctl">
+        <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
+        <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
+      </div>
+      <label class="nlab" for="snote">Notes</label>
+      <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
+    </details>
+    <div class="fctl sbar"><button id="sdone">Done</button><button class="go" id="fnext">Lock and next card</button></div>
   </section>
 </section>
 
@@ -756,12 +779,13 @@ function openSheet(e) {
   $('snote').value = (D().notes || {})[e.slug] || '';
   $('smode').value = (D().cmode || {})[e.slug] || ''; $('smode').options[0].textContent = `Deck: ${setOf(D()).mode === 'recompose' ? 'Recompose' : 'Framed'}`;
   $('ssfx').value = (D().sfx || {})[e.slug] || '';
-  cardMode();
+  cardMode(); noteDot(); $('smore').open = false;
   // Android's back gesture closes the sheet instead of leaving the page.
   if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
 }
+function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.cmode || {})[cur.slug] || (d.sfx || {})[cur.slug]); }
 function cardMode() {   // what the card's own controls show in its mode
   const rec = isRec(D(), cur);
   const T = THEMES[setOf(D()).theme]; $('ssfxL').hidden = !rec || !T || T.sfx === T.none;   /* a theme with no sound effects has no choice to show */ $('fnext').textContent = rec ? 'Next card' : 'Lock and next card';
@@ -776,6 +800,7 @@ function renderSheet(keepScroll) {
   const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
+  const strip = el('div', 'strip'); body.append(strip);
   [0, 1, 2, 3, 4].forEach(t => {
     const inT = view.map((o, n) => [o, n]).filter(([o]) => tier(o) === t && (info(o) || {}).src !== 'none');
     if (t < 4) { const tab = el('button', 'tab'); tab.append(shapeEl(t), document.createTextNode(`${TIERS[t][0]} ${inT.length}`)); tab.disabled = !inT.length; tab.onclick = () => $('tier' + t).scrollIntoView({ behavior: 'smooth' }); tabs.append(tab); }
@@ -784,11 +809,12 @@ function renderSheet(keepScroll) {
     const h = el('h4'); h.append(shapeEl(t), document.createTextNode(TIERS[t][0]));
     const g = el('div', 'grid');
     for (const [o, n] of inT) g.append(tile(o, n, t, d.picks[e.slug]));
-    sec.append(h, el('p', '', TIERS[t][1]), g); body.append(sec);
+    sec.append(h, el('p', '', TIERS[t][1]), g); strip.append(sec);
   });
   if (e.opts.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, e.opts.length - shown)} more of ${e.opts.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
   if (keepScroll) $('sheet').scrollTop = y;
   frameButton(); showFrame();
+  const on = strip.querySelector('.tile.on'); if (on && $('sheet').classList.contains('haspick')) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function tile(o, n, t, pick) {
   const s = info(o);
@@ -807,7 +833,7 @@ function tile(o, n, t, pick) {
 }
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }   // popstate hides it
 window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('cardz').open) $('cardz').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
-function hideSheet() { closeFrame(); $('sheet').classList.remove('open'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
+function hideSheet() { closeFrame(); $('sheet').classList.remove('open', 'haspick'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
 
 function zoom(n) { zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
@@ -1206,19 +1232,26 @@ function frDraw() {
     $('fov').innerHTML = frameSVG({ top: cardTextTop(d, e), textless: tl, legend: /Legendary/.test(e.type),
       pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
+  // Facts as tags: [text, class]. ok green, gpt orange (ChatGPT paints), up blue (the PC upscales), bad red.
+  const facts = list => $('ffacts').replaceChildren(...list.filter(Boolean).map(([t, c, tip]) => { const x = el('span', 'fact' + (c ? ' ' + c : ''), t); if (tip) x.title = tip; return x; }));
+  const art = [`${fr.p.set} ${fr.p.num}`];
   if (fr.rec) {
-    const T = THEMES[setOf(d).theme];
-    $('ffacts').textContent = `ChatGPT redraws the whole art as a 5:7 card${T ? ` in the ${T.label} theme` : ' (this deck has no theme yet)'}. The overlay shows where the title bar and the text box will sit on the result. `
-      + `Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}. After ChatGPT (1060 x ${GPT_H}): ${planText(planOf(d, fr.e))}.`;
+    const T = THEMES[setOf(d).theme], u = planOf(d, fr.e);
+    facts([art, ['ChatGPT redraws the whole art', 'gpt'], T ? [`Theme: ${T.label}`] : ['This deck has no theme yet', 'bad'],
+      [`Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}`], [`Then ${planText(u)}`, u.short ? 'bad' : 'up']]);
     return;
   }
   pvDraw();
-  const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} px ${k}`);
-  $('ffacts').textContent = (sides.length ? `ChatGPT paints the blank part: ${sides.join(', ')}.` : 'Crop only, no ChatGPT.')
-    // ponytail: DPI, lanes and the upscale plan assume the 5:7 card; a tall or wide frame fills only part of its card, so no figure is given
-    + ` Frame ${W} x ${Math.round(h)} px` + (fr.r !== 'std' ? '. No DPI or upscale plan for this shape: the page works those out for 5:7 cards only.' : `, ${Math.round(W / 2.5)} DPI${sides.length ? '.' : W >= readyW(d) ? ', ready as it is.' : `, upscaled on the PC: ${planText(upPlan(h, setOf(d).dpi))}.`}`)
-    + (sides.length && fr.r !== 'std' ? ' ChatGPT cannot make this shape yet.' : '') + (fr.lock ? ' Locked.' : '')
-    + ` ${d.entries.filter(e => needsFrame(d, e)).length} cards left to frame.`;
+  const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.round(v)} px`);
+  const std = fr.r === 'std', left = d.entries.filter(e => needsFrame(d, e)).length;
+  // ponytail: DPI, lanes and the upscale plan assume the 5:7 card; a tall or wide frame fills only part of its card, so no figure is given
+  facts([art,
+    sides.length ? [`ChatGPT paints ${sides.length === 1 ? sides[0] : sides.length + ' sides'}`, 'gpt', sides.join(', ')] : ['Crop only, no ChatGPT', 'ok'],
+    sides.length && !std ? ['ChatGPT cannot make this shape yet', 'bad'] : null,
+    [`${W} x ${Math.round(h)} px`],
+    !std ? ['No DPI figure for this shape'] : [`${Math.round(W / 2.5)} DPI`, W >= readyW(d) ? 'ok' : 'up'],
+    std && !sides.length ? (W >= readyW(d) ? ['Ready as it is', 'ok'] : [`PC upscales: ${planText(upPlan(h, setOf(d).dpi))}`, 'up']) : null,
+    left ? [`${left} left to frame`] : null]);
 }
 function frSave() { clearTimeout(frTimer); frTimer = null; if (fr.rec) return; /* a recompose card has no frame to keep */ const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock }; persist(); }
 function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
@@ -1254,6 +1287,7 @@ function frZoom(m) {
 // the frame where it was (scaled to the new art's size); see pick().
 function showFrame() {
   const d = D(), e = cur, p = e && d.picks[e.slug];
+  $('sheet').classList.toggle('haspick', Boolean(p && p.w));
   if (!p || !p.w) { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; return; }
   const rec = isRec(d, e);
   if (fr && fr.e === e && fr.p.k === p.k && !!fr.rec === rec) { fr.p = p; frDraw(); return; }
@@ -1278,7 +1312,7 @@ function showFrame() {
 function frameButton() {   // the header's jump to the frame panel: hidden until there is a pick, "Framed" once locked
   if (!cur) return;
   const d = D(), p = d.picks[cur.slug], f = frameOf(d, cur);
-  $('sframe').hidden = !(p && p.w); $('sframe').textContent = isRec(d, cur) ? 'Recompose ↓' : f && f.lock ? 'Framed ✓ ↓' : 'Frame ↓';
+  $('sframe').hidden = true;   // the workspace is at the top of the sheet now: nothing to jump to
 }
 function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
 
