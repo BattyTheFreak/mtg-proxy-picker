@@ -53,7 +53,8 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot.done{box-shadow:0 5px 0 var(--sc)}
 .badge svg,.chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 /* The deck's steps, one colour each: the pipeline bar, its tags, and each tile's edge and badge. */
-.s-open{--sc:var(--t3)}.s-frame{--sc:var(--B)}.s-gpt{--sc:var(--t2)}.s-upscale{--sc:var(--t1)}.s-ready{--sc:var(--G)}.s-pc{--sc:#12a05c}
+.s-open{--sc:var(--t3)}.s-frame{--sc:var(--B)}.s-gpt{--sc:var(--t2)}.s-upscale{--sc:var(--t1)}.s-ready{--sc:var(--G)}.s-pc{--sc:#12a05c}.s-skip{--sc:#777}
+.slot.s-skip img{opacity:.35}
 #pipe{display:flex;gap:2px;height:18px;border-radius:9px;overflow:hidden;max-width:1240px;margin:8px auto 2px}
 #pipe:empty{display:none}
 #pipe button{min-height:0;min-width:8px;border:0;border-radius:0;padding:0;background:var(--sc)}
@@ -200,6 +201,12 @@ dialog.menu .chips{flex-wrap:wrap}
 .fr #fimg{position:absolute;width:auto;height:auto;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
 #fbox{position:absolute;outline:3px solid #ff3b3b;box-shadow:0 0 0 9999px #0007;pointer-events:none}
 #fbox.locked{outline-color:var(--G)}
+/* A 5:7 box is the art with its bleed; the red line inside it is the real card, 63 x 88 mm, where the cut falls
+   (the operator, 2026-12-12). Insets: the 63 x 88 mm card centred on Proxyshop's 1200 DPI 3264 x 4440 canvas,
+   as fractions of the art box (canvas .030 to .970 across, .020 to .987 down). */
+#fbox.std{outline:1px dashed #fff8}
+#fbox .trim{position:absolute;display:none;left:1.495%;right:1.495%;top:1.223%;bottom:1.947%;outline:3px solid #ff3b3b}
+#fbox.std .trim{display:block}#fbox.std.locked .trim{outline-color:var(--G)}
 /* Snap indicator: a box edge on the art's edge shows a thick green bar; both edges of a corner add a dot */
 #fbox .se,#fbox .sc{position:absolute;display:none;background:#2fff8a;box-shadow:0 0 6px #2fff8a;z-index:1}
 #fbox .se.l{left:-4px;top:0;bottom:0;width:5px}#fbox .se.r{right:-4px;top:0;bottom:0;width:5px}
@@ -303,7 +310,7 @@ dialog.form textarea{height:38vh}
   <section class="fr" id="frame" hidden aria-labelledby="ftitle">
     <h4 id="ftitle">Frame</h4>
     <div class="fwrap">
-      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the nudge buttons below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
+      <div class="fstage" id="fstage" tabindex="0" aria-label="Frame: move it with the nudge buttons below; arrow keys, plus and minus on a keyboard"><img id="fimg" alt="" draggable="false"><div id="fbox"><span class="trim"></span><span class="se l"></span><span class="se r"></span><span class="se t"></span><span class="se b"></span><span class="sc ctl"></span><span class="sc ctr"></span><span class="sc cbl"></span><span class="sc cbr"></span><svg id="fov" viewBox="0 0 3264 4440" aria-hidden="true"></svg></div></div>
       <div class="fside">
         <div id="fprev" role="button" tabindex="0" aria-label="Preview of the finished card: tap to enlarge"></div>
         <button class="fref" id="fcardbtn" aria-label="Enlarge the printed card"><img id="fcard" alt="The printed card"></button>
@@ -341,6 +348,7 @@ dialog.form textarea{height:38vh}
         <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
         <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
       </div>
+      <label class="tl" title="Leave this card out: no pick needed, nothing on the PC, not printed"><input type="checkbox" id="sskip"> Skip this card</label>
       <label class="nlab" for="snote">Notes</label>
       <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
     </details>
@@ -415,7 +423,7 @@ let sizeTimer = null;
 function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
-const FLAGS = ['textless', 'hold'];   // per-card ticks in the sheet header; each travels in the export and the zip
+const FLAGS = ['textless', 'hold', 'skip'];   // skip: the card is left out of everything (a Poison Counter the table does not need)   // per-card ticks in the sheet header; each travels in the export and the zip
 // Per-card records and the deck's settings: all of them travel with the picks (sync, a rebuild, the export).
 // cmode: slug -> 'framed' | 'recompose', a card that leaves the deck's mode. sfx: slug -> 'on' | 'off'. set: { mode, theme, dpi }.
 // status: { made, cards: slug -> { stage, url } }, the PC's state from scripts/proxy_status.py (Import picks takes that file).
@@ -638,6 +646,7 @@ async function buildDeck(name, text, keepPicks) {
   // A pick made under another printing of the same artwork moves to that artwork's option.
   for (const [s, p] of Object.entries(store.decks[name].picks)) {
     const e = entries.find(x => x.slug === s), o = e && e.opts.find(o => o.k === p.k || (o.alts || []).includes(p.k));
+    if (e && p.lib) continue;   // finished art from the library is not a Scryfall printing: it stays while the card does
     if (!o) { delete store.decks[name].picks[s]; continue; }
     if (o.k !== p.k) { const f = (store.decks[name].done || {})[s]; if (f && f.k === p.k) f.k = o.k; p.k = o.k; }
   }
@@ -729,12 +738,13 @@ function renderChips() {
 }
 function toggleSelect() { selecting = !selecting; sel.clear(); mq = []; renderChips(); renderWall(); }
 // A card's next step, one for each card: what the bar, its tags and each tile's colour show.
-const STEPS = [['open', 'To pick'], ['frame', 'To frame'], ['gpt', 'ChatGPT'], ['upscale', 'Upscale'], ['ready', 'Ready'], ['pc', 'On the PC']];
+const STEPS = [['open', 'To pick'], ['frame', 'To frame'], ['gpt', 'ChatGPT'], ['upscale', 'Upscale'], ['ready', 'Ready'], ['pc', 'On the PC'], ['skip', 'Skipped']];
 const svg = p => `<svg viewBox="0 0 20 20" aria-hidden="true">${p}</svg>`;
 const ICON = { frame: svg('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>'), gpt: svg('<path d="M10 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
-  upscale: svg('<path d="M10 16V4M5 9l5-5 5 5"/>'), ready: svg('<path d="M4 10l4 4 8-8"/>'), pc: svg('<path d="M3 4h14v9H3zM7 17h6M10 13v4"/>') };
+  skip: svg('<path d="M5 5l10 10M15 5L5 15"/>'), upscale: svg('<path d="M10 16V4M5 9l5-5 5 5"/>'),ready: svg('<path d="M4 10l4 4 8-8"/>'), pc: svg('<path d="M3 4h14v9H3zM7 17h6M10 13v4"/>') };
 // 'pc': the status file says the PC has gone past the pick (generated, approved, upscaled, framed, in the PDF).
 function stepOf(d, e) {
+  if ((d.skip || {})[e.slug]) return 'skip';
   if (!d.picks[e.slug]) return 'open';
   if (!['open', 'picked'].includes(stageOf(d, e))) return 'pc';
   return needsFrame(d, e) ? 'frame' : laneOfEntry(d, e);
@@ -778,7 +788,7 @@ function deckNote(d) {
     ].filter(Boolean).join(' '), bad);
 }
 function ring() {
-  const d = D(), done = d ? Object.keys(d.picks).length : 0, n = d ? d.entries.length : 0;
+  const d = D(), done = d ? d.entries.filter(e => d.picks[e.slug] || (d.skip || {})[e.slug]).length : 0, n = d ? d.entries.length : 0;
   $('arc').setAttribute('stroke-dasharray', `${n ? 100 * done / n : 0} 100`);
   $('count').textContent = n ? String(done) : '';   // "of n" is in the line under the deck's name
 }
@@ -815,13 +825,13 @@ function renderWall() {
 const BASICS = { Plains: 277, Island: 278, Swamp: 279, Mountain: 280, Forest: 281 };
 function slot(e) {
   const d = D(), p = d.picks[e.slug], step = stepOf(d, e), on = sel.has(e.slug);
-  const b = el('button', 'slot' + (p ? ` done s-${step}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
+  const b = el('button', 'slot' + (p || step === 'skip' ? ` done s-${step}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
   b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? `, picked, ${STEPS.find(s => s[0] === step)[1]}` : `, ${e.opts.length} arts`}`);
   if (selecting) b.setAttribute('aria-pressed', String(on));
   if (e.back_of) b.classList.add('back');
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && (p.url || p.lib)) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; picSrc(i, p, 't'); b.append(i); }
-  const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if (p && !on) badge.innerHTML = ICON[step];
+  const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if ((p || step === 'skip') && !on) badge.innerHTML = ICON[step];
   b.append(badge, el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
   b.onclick = () => {
     if (!selecting) { openSheet(e); if (filter === 'frame') toFrame(); return; }
@@ -846,7 +856,7 @@ function openSheet(e) {
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
 }
-function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.cmode || {})[cur.slug] || (d.sfx || {})[cur.slug]); }
+function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.skip || {})[cur.slug] || (d.cmode || {})[cur.slug] || (d.sfx || {})[cur.slug]); }
 function cardMode() {   // what the card's own controls show in its mode
   const rec = isRec(D(), cur);
   const T = THEMES[setOf(D()).theme]; $('ssfxL').hidden = !rec || !T || T.sfx === T.none;   /* a theme with no sound effects has no choice to show */ $('fnext').textContent = rec || (D().picks[cur.slug] || {}).lib ? 'Next card' : 'Lock and next card';
@@ -904,7 +914,7 @@ function showZoom() {
     $('zimg').removeAttribute('src'); libSrc($('zimg'), a, 'v'); $('zimg').alt = `${cur.name}, finished ${a.mode} art`;
     $('zshape').className = 'shape s' + (dpiOf(a) >= setOf(D()).dpi ? 0 : 1);
     $('ztitle').textContent = `Finished art: ${a.mode === 'recompose' ? 'Recompose' : 'Framed'}, ${a.theme || 'neutral'}`;
-    $('zfacts').textContent = `${a.w}x${a.h} px, ${dpiOf(a)} DPI | made in ${a.deck} | ${[s.set, s.num].filter(Boolean).join(' ')}${s.artist ? ', ' + s.artist : ''} | ${zn + 1} of ${zarts.length}`;
+    $('zfacts').textContent = `${a.w}x${a.h} px, ${dpiOf(a)} DPI |${[s.set, s.num].filter(Boolean).join(' ')}${s.artist ? ', ' + s.artist : ''} | ${zn + 1} of ${zarts.length}`;
     $('zpick').textContent = (D().picks[cur.slug] || {}).lib === a.id ? 'Remove pick' : 'Use this art';
     return;
   }
@@ -1025,8 +1035,8 @@ function renderGallery() {
   arts.forEach((a, n) => {
     const b = el('button', 'tile' + (p && p.lib === a.id ? ' on' : '')), i = el('img'), t = el('span', 'tags');
     i.alt = ''; libSrc(i, a, 't');
-    t.append(el('span', 'tag ' + a.mode, a.mode === 'recompose' ? 'Recompose' : 'Framed'), el('span', 'tag', a.theme || 'Neutral'), el('span', 'tag', `${dpiOf(a)} DPI`), el('span', 'tag', `made in ${a.deck}`));   // the deck it came from, not a theme
-    b.setAttribute('aria-label', `View finished ${a.mode} art${a.theme ? ', theme ' + a.theme : ''}, made in ${a.deck}`);
+    t.append(el('span', 'tag ' + a.mode, a.mode === 'recompose' ? 'Recompose' : 'Framed'), el('span', 'tag', a.theme || 'Neutral'), el('span', 'tag', `${dpiOf(a)} DPI`));
+    b.setAttribute('aria-label', `View finished ${a.mode} art${a.theme ? ', theme ' + a.theme : ''}`);
     b.append(i, t); b.onclick = () => zoomLib(n); g.append(b);
   });
 }
@@ -1044,7 +1054,7 @@ function useArt(a) {
   d.picks[cur.slug] = { k: 'lib:' + a.id, lib: a.id, set: s.set || '', num: s.num || '', artist: s.artist || 'unknown', src: 'library', url: '', w: a.w, h: a.h };
   d.cmode = d.cmode || {}; if (a.mode !== setOf(d).mode) d.cmode[cur.slug] = a.mode; else delete d.cmode[cur.slug];
   persist(); $('smode').value = d.cmode[cur.slug] || ''; cardMode(); noteDot(); renderSheet(true); $('sheet').scrollTop = 0;
-  msg(`${cur.name}: finished ${a.mode} art, made in ${a.deck}. It needs no frame and no ChatGPT step.`);
+  msg(`${cur.name}: finished ${a.mode} art. It needs no frame and no ChatGPT step.`);
 }
 
 // ---------- work view: what goes to ChatGPT, what the PC upscales ----------
@@ -1319,7 +1329,7 @@ function frameSVG({ top, textless, legend, pt, dfc }) {
   const rect = (x0, y0, x1, y1, r) => `<rect class="b" x="${X(x0)}" y="${Y(y0)}" width="${X(x1) - X(x0)}" height="${Y(y1) - Y(y0)}" rx="${r}"/>`;
   const label = (x, y, t, a = 'start') => `<text x="${X(x)}" y="${Y(y)}" text-anchor="${a}">${t}</text>`;
   const octo = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return poly([[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]); };
-  const s = [`<rect class="cut" x="150" y="150" width="2964" height="4140" rx="150"/>`];
+  const s = [`<rect class="cut" x="144" y="141" width="2976" height="4158"/>`];
   if (legend) {   // the crown: wings at the ends, two dips each side, top at .052 in the middle (read off Godo)
     const half = [[0.073, 0.146], [0.073, 0.060], [0.08, 0.0565], [0.095, 0.058], [0.14, 0.069], [0.19, 0.072], [0.21, 0.055], [0.25, 0.066], [0.30, 0.0715], [0.38, 0.070], [0.42, 0.058], [0.45, 0.0525]];
     s.push(poly([...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])]));
@@ -1375,7 +1385,7 @@ function frDraw() {
   defBox();
   Object.assign($('fimg').style, { left: px(fr.ox), top: px(fr.oy), width: px(fr.iw * fr.s), height: px(fr.ih * fr.s) });
   Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
-  $('fbox').classList.toggle('locked', fr.lock);
+  $('fbox').classList.toggle('locked', fr.lock); $('fbox').classList.toggle('std', fr.r === 'std');
   const on = { l: Math.abs(fr.x) < 1, r: Math.abs(fr.x + fr.w - fr.iw) < 1, t: Math.abs(fr.y) < 1, b: Math.abs(fr.y + h - fr.ih) < 1 };   // edges on the art's edges; 1 art px covers the whole-pixel rounding of a saved frame
   for (const k in on) $('fbox').classList.toggle('on-' + k, on[k]);
   const ov = (fr.rec || $('fover').checked) && fr.r === 'std'; $('fov').hidden = !ov;
@@ -1654,7 +1664,7 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   $('fnext').onclick = () => {   // lock, then the next card that still needs a pick or a frame
     const d = D(), i = d.entries.indexOf(cur);
     if (fr && !fr.rec) { fr.lock = true; frSave(); }
-    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => !d.picks[e.slug] || needsFrame(d, e));
+    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => !(d.skip || {})[e.slug] && (!d.picks[e.slug] || needsFrame(d, e)));
     if (next) { openSheet(next); if (d.picks[next.slug]) toFrame(); } else { closeSheet(); msg('Every card has a pick, and every one that needs a frame has one.'); }
   };
   $('sframe').onclick = toFrame;
