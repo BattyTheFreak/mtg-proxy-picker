@@ -915,10 +915,11 @@ function showZoom() {
     $('zshape').className = 'shape s' + (dpiOf(a) >= setOf(D()).dpi ? 0 : 1);
     $('ztitle').textContent = `Finished art: ${a.mode === 'recompose' ? 'Recompose' : 'Framed'}, ${a.theme || 'neutral'}`;
     $('zfacts').textContent = `${a.w}x${a.h} px, ${dpiOf(a)} DPI |${[s.set, s.num].filter(Boolean).join(' ')}${s.artist ? ', ' + s.artist : ''} | ${zn + 1} of ${zarts.length}`;
-    $('zpick').textContent = (D().picks[cur.slug] || {}).lib === a.id ? 'Remove pick' : 'Use this art';
+    $('zpick').textContent = (D().picks[cur.slug] || {}).lib === a.id ? 'Remove pick' : artFits(a) ? 'Use this art' : `Only in a ${a.theme} deck`;
+    $('zpick').disabled = !artFits(a) && (D().picks[cur.slug] || {}).lib !== a.id;
     return;
   }
-  const o = view[zn], s = info(o) || {}, t = tier(o);
+  const o = view[zn], s = info(o) || {}, t = tier(o); $('zpick').disabled = false;
   delete $('zimg').dataset.want; $('zimg').src = s.url || ''; $('zimg').alt = `${cur.name}, ${o.set} ${o.num}`;
   $('zshape').className = 'shape s' + t;
   $('ztitle').textContent = `${TIERS[t][0]}: ${NAMES[s.src] || ''} ${o.set} ${o.num}`;
@@ -1044,7 +1045,11 @@ let zarts = null;   // the gallery's arts while the zoom shows one of them; null
 function zoomLib(n) { zarts = libBy.get(cur.slug) || []; zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 // A finished art becomes this card's art. It is 5:7 already, so it takes no frame and no ChatGPT step, and the
 // card takes the art's mode whatever the deck's mode is (the operator, 2026-12-12).
+// A themed art belongs to its theme: only a deck whose theme or name matches the tag may use it (the operator,
+// 2026-12-12: dinoized art "can only be selected within the corresponding deck"). Neutral art fits every deck.
+const artFits = a => !a.theme || a.theme === setOf(D()).theme || a.theme === deck;
 function useArt(a) {
+  if (!artFits(a) && (D().picks[cur.slug] || {}).lib !== a.id) return;
   const d = D();
   if ($('zoom').open) $('zoom').close();
   if ((d.picks[cur.slug] || {}).lib === a.id) { delete d.picks[cur.slug]; persist(); renderSheet(true); return; }
