@@ -503,6 +503,18 @@ function optionOf(card, faceIndex) {
 const splitFaces = c => !c.image_uris && (c.card_faces || []).length > 1 && c.card_faces.every(f => f.image_uris);
 function colorsOf(c) { return c.color_identity && c.color_identity.length ? c.color_identity : c.colors || (c.card_faces && c.card_faces[0].colors) || []; }
 
+// "a token that's a copy of it", "... of this creature", "... of <its own name>": the card's own token copy.
+// Not "a copy of target creature" or "of another": those copy some other card, and the Copy card covers them.
+// "it" counts only in a sentence about the card itself with no other target (not a flicker of a target creature).
+function selfCopy(text, name) {
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), me = new RegExp(`\\b(?:${n}|${n.split(',')[0]}|this (?:creature|card|artifact|permanent))\\b`, 'i');
+  return text.split(/(?<=\.)\s+|\n/).some(s => /tokens? that(?:'s| are)(?: a)? cop(?:y|ies) of /i.test(s) && !/\b(?:target|another|each)\b/i.test(s)
+    && (new RegExp(`cop(?:y|ies) of (?:${n}|${n.split(',')[0]}|this (?:creature|card|artifact|permanent))\\b`, 'i').test(s) || (/cop(?:y|ies) of (?:it|them)\b/i.test(s) && me.test(s))));
+}
+console.assert(selfCopy("When Vaultborn Tyrant dies, if it's not a token, create a token that's a copy of it, except it's an artifact.", 'Vaultborn Tyrant')
+  && !selfCopy("create a token that's a copy of target token you control", 'Caretaker') && !selfCopy("create a token that's a copy of another target creature", 'X')
+  && !selfCopy("Exile target creature you control, then create a token that's a copy of it.", 'Flicker')
+  && selfCopy("At the beginning of your upkeep, create a token that's a copy of Kiki-Jiki.", 'Kiki-Jiki, Mirror Breaker'), 'selfCopy');
 async function buildDeck(name, text, keepPicks) {
   const wanted = parseList(text), AX = await loadArtIndex();
   if (!wanted.length) throw new Error('No card names found in that list.');
@@ -556,6 +568,13 @@ async function buildDeck(name, text, keepPicks) {
     const kw = (v.card.keywords || []).join(' ').toLowerCase();
     const pt = shared.has(label(v)) && kw ? `${v.pt} ${kw}` : v.pt;
     roots.push({ card: v.card, kind: v.card.layout === 'meld' ? 'card' : 'token', made_by: [...v.made_by].sort(), pt, qty: 1 });
+  }
+  // A card that makes a token copy of itself (Vaultborn Tyrant: "create a token that's a copy of it"). Scryfall links
+  // only the blank Copy card, so the deck gets the card's own art again as a token entry (the operator, 2026-12-12).
+  for (const r of roots.filter(r => r.kind === 'card')) {
+    if (roots.some(x => x.kind === 'token' && x.card.name === r.card.name)) continue;   // Scryfall has its own token (Fanatic of Rhonas 4/4)
+    const c = r.card, text = [c, ...(c.card_faces || [])].map(f => f.oracle_text || '').join('\n');
+    if (selfCopy(text, c.name.split(' // ')[0])) roots.push({ card: c, kind: 'token', made_by: [c.name], pt: 'token copy', qty: 1 });
   }
 
   // Every distinct artwork, many cards to a query.
