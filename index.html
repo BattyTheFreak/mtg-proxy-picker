@@ -419,6 +419,7 @@ store.gone = store.gone || {};
 // (kept, so sync carries the removal). A deck takes it only on a card with no pick of its own.
 store.defaults = store.defaults || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
 try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; localStorage.removeItem('mtgpp:sizes:v1'); } catch {}
+let refreshing = false;   // true while Refresh all runs
 let quiet = false;   // true while a sync writes into the store: those writes are not new changes
 function persist() {
   if (!quiet && deck && store.decks[deck]) store.decks[deck].updated = Date.now();
@@ -672,7 +673,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 3, list: text, built: new Date().toLocaleString(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 3, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -745,6 +746,7 @@ function renderChips() {
   const add = el('button', 'chip add', '+ New deck'); add.onclick = () => { $('form').reset(); $('dlg').showModal(); }; box.append(add);
   const sy = el('button', 'chip add', sync.token ? syncState : 'Sync devices');
   sy.onclick = () => { $('syncTok').value = ''; $('syncDlg').showModal(); }; box.append(sy);
+  if (Object.keys(store.decks).length) { const ra = el('button', 'chip add', refreshing ? 'Refreshing' : 'Refresh all'); ra.title = 'Every deck that needs it gets new Scryfall data, then decks, picks and finished art sync'; ra.onclick = refreshAll; box.append(ra); }
   const f = $('filters'), pipe = $('pipe'); f.replaceChildren(); pipe.replaceChildren();
   $('deckName').textContent = deck || 'Proxy Art Picker'; $('menuDeck').hidden = !deck;
   if (!deck) { $('dset').hidden = true; $('dtag').textContent = 'Open the menu to make a deck'; $('dfmt').textContent = ''; return; }
@@ -1867,6 +1869,29 @@ $('refresh').onclick = async () => {
   try { const diff = await buildDeck(deck, D().list, true); openDeck(deck); if (diff && (diff.added.length || diff.removed.length)) msg(`Refreshed. ${diffNote(diff)}`); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
   finally { $('refresh').disabled = false; }
 };
+// One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
+// week (new printings come with sets), or was built before the page kept legality or the build time. The sync
+// itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
+const stale = d => d.v < 3 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+async function refreshAll() {
+  if (refreshing) return;
+  refreshing = true; renderChips();
+  const did = [], failed = [];
+  let good = 0;
+  try {
+    await syncNow();   // first: a deck another device changed is rebuilt from its newest list
+    for (const n of Object.keys(store.decks)) {
+      if (!stale(store.decks[n])) { good++; continue; }
+      try { await buildDeck(n, store.decks[n].list, true); did.push(n); } catch (err) { failed.push(`${n} (${err.message})`); progress(0, 0); }
+    }
+    await Promise.all([syncNow(), loadLib()]);
+  } finally {
+    refreshing = false;
+    if (deck && store.decks[deck]) openDeck(deck); else renderChips();
+  }
+  msg([did.length ? `Refreshed ${did.join(', ')}.` : '', good ? `${good} deck${good === 1 ? ' was' : 's were'} already up to date.` : '',
+    failed.length ? `Stopped on ${failed.join(', ')}: press Refresh all again.` : '', sync.token ? '' : 'Sync is off on this device.'].filter(Boolean).join(' '), failed.length > 0);
+}
 // The quick route (operator, 2026-12-09): no hand framing. Every pick still on a Scryfall crop moves to the best
 // mtgpics art for that card (best tier, then the widest), then every frame is redone and unlocked for the operator's
 // QC, by ruleBox. A card with a finished ChatGPT image keeps its pick.
