@@ -289,7 +289,8 @@ dialog.form textarea{height:38vh}
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
     <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal and extended art whole between the title bar and the type line, shrunk to fit, full art whole and centred on the card">Frame all by rule</button>
-    <button id="editList" title="Change the decklist: picks of cards still in the list stay">Edit list</button>
+    <button id="useGlobal" title="Every card in this deck that has a Global art takes it, over the card's own pick">Use Global art</button>
+    <button id="editList"title="Change the decklist: picks of cards still in the list stay">Edit list</button>
     <button id="selBtn">Select to download</button>
     <button id="del">Delete deck</button>
   </div>
@@ -1438,10 +1439,14 @@ function defBox() {
     && (fr.rec ? !x.frame : x.frame && ['r', 'x', 'y', 'w', 'lock'].every(k => x.frame[k] === f[k])));
 }
 // A deck's cards with no pick take their default. Returns how many did.
-function applyDefaults(d) {
+// force (the menu's "Use Global art"): a card that has a Global takes it even over its own pick, unless it holds it already.
+function applyDefaults(d, force) {
   let n = 0;
   for (const e of d.entries) {
-    const x = defOf(e.slug); if (!x || d.picks[e.slug]) continue;
+    const x = defOf(e.slug), p = d.picks[e.slug]; if (!x || (p && !force)) continue;
+    if (p && p.k === x.pick.k && !!p.lib === !!x.pick.lib) continue;
+    if (p && force && d === D()) dropFinished(e.slug);   // a finished image made from the old pick
+    if (force) { delete (d.frame || {})[e.slug]; delete (d.textless || {})[e.slug]; }
     const a = x.pick.lib && libArt(x.pick.lib);   // a library art: taken as it is, with its mode; it waits until the index has loaded
     const o = x.pick.lib ? a && x.pick : e.opts.find(o => o.k === x.pick.k || (o.alts || []).includes(x.pick.k)); if (!o) continue;
     d.picks[e.slug] = { ...x.pick, k: o.k, ...(a ? { w: a.w, h: a.h } : {}) };
@@ -1865,6 +1870,12 @@ $('auto').onclick = async () => {
 $('deckBtn').onclick = $('menuBtn').onclick = () => $('menu').showModal();
 $('menu').addEventListener('click', ev => { if (ev.target === $('menu') || ev.target.closest('button')) $('menu').close(); });   // any button, or the backdrop
 $('selBtn').onclick = toggleSelect;
+$('useGlobal').onclick = async () => {
+  const d = D(), n = d.entries.filter(e => defOf(e.slug) && d.picks[e.slug] && d.picks[e.slug].k !== defOf(e.slug).pick.k).length;
+  if (n && !(await ask(`${n} card${n === 1 ? '' : 's'} in ${deck} will change to the Global art, frame and Textless. Their own picks are replaced.`))) return;
+  const got = applyDefaults(d, true); if (got) persist(); renderChips(); renderWall();
+  msg(got ? `${got} card${got === 1 ? ' now uses' : 's now use'} the Global art.` : 'Every card with a Global art uses it already.');
+};
 $('del').onclick = async () => {
   if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
   idbDo('readwrite', s => s.delete(IDBKeyRange.bound(deck + '/', deck + '/￿'))).catch(() => {});
