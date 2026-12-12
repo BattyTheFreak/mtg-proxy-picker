@@ -1026,9 +1026,12 @@ function libUrl(a, kind) {   // kind: t (thumbnail) or v (view copy, 1060 px wid
 function libSrc(img, a, kind) { const ck = `${kind}/${a.id}:${a.sha}`; img.dataset.want = ck; libUrl(a, kind).then(u => { if (u && img.dataset.want === ck) img.src = u; }); }
 function picSrc(img, p, kind) { delete img.dataset.want; if (!p.lib) { img.src = p.url; return; } const a = libArt(p.lib); if (a) libSrc(img, a, kind); }
 const dpiOf = a => Math.round(a.h / 3.5);
+// A card's library arts. A token copy of a card ("Vaultborn Tyrant token copy") also gets the card's own: one picture serves both.
+const galArts = e => [...(libBy.get(e.slug) || []),
+  ...(e.kind === 'token' && / token copy$/.test(e.name) ? libBy.get(slugify(e.name.replace(/ token copy$/, ''))) || [] : [])];
 function renderGallery() {
   if (!cur) return;
-  const arts = libBy.get(cur.slug) || [], g = $('galGrid'), p = D().picks[cur.slug];
+  const arts = galArts(cur), g = $('galGrid'), p = D().picks[cur.slug];
   g.replaceChildren();
   $('galNote').textContent = arts.length ? 'Every finished version of this card, from all your decks. Tap one to view it, or to use it here.'
     : libState === 'denied' ? "This device's token cannot read the art library. The menu's Sync devices says which token to make."
@@ -1042,7 +1045,7 @@ function renderGallery() {
   });
 }
 let zarts = null;   // the gallery's arts while the zoom shows one of them; null while it shows the printings
-function zoomLib(n) { zarts = libBy.get(cur.slug) || []; zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
+function zoomLib(n) { zarts = galArts(cur); zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 // A finished art becomes this card's art. It is 5:7 already, so it takes no frame and no ChatGPT step, and the
 // card takes the art's mode whatever the deck's mode is (the operator, 2026-12-12).
 // A themed art belongs to its theme: only a deck whose theme or name matches the tag may use it (the operator,
