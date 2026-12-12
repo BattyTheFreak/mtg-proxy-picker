@@ -532,9 +532,8 @@ async function buildDeck(name, text, keepPicks) {
   const qtyOf = c => qty.get(c.name.toLowerCase()) || qty.get(c.name.split(' // ')[0].toLowerCase()) || 1;
   const roots = [], basics = [];   // roots: {card, kind, made_by, qty}
   for (const c of found) {
-    // The operator plays one fixed full-art basic everywhere (BASICS), so basics are never picked: the deck shows
-    // them as done, the export carries their counts, and the PC adds its own files to the print sheets.
-    if (/^Basic\b/.test(c.type_line || '')) { basics.push(`${qtyOf(c)} ${c.name}`); continue; }
+    // Basic lands are normal cards again (the operator, 2026-12-12): picked, framed and processed like the rest.
+    // `basics` stays empty, so the export lists none and print_sheets.py adds no fixed land files.
     roots.push({ card: c, kind: 'card', qty: qtyOf(c) });
   }
   const notFound = [];
