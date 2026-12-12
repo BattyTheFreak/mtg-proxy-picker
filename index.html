@@ -283,7 +283,7 @@ dialog.form textarea{height:38vh}
   <h4 id="menuDeck">This deck</h4>
   <div class="tools" id="dset" hidden aria-label="Deck settings">
     <label class="dl" title="Framed: you set the card frame on each art, and the most of the original stays. Recompose: ChatGPT redraws the whole art as a 5:7 card in the theme.">Mode <select id="dmode"><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
-    <label class="dl" id="dthemeL" title="The look every recompose card is redrawn in">Theme <select id="dtheme"></select></label>
+    <label class="dl" id="dthemeL" title="The deck's theme, a name you type. Only cards ticked Themed get it; every other card stays neutral. Empty: no theme">Theme <input id="dtheme" list="dthemes" autocomplete="off" placeholder="none"><datalist id="dthemes"></datalist></label>
     <label class="dl" title="The print resolution this deck aims at. The PC upscales each card toward it, never past 4x.">Target DPI <input id="ddpi" type="number" min="150" max="2400" step="50" inputmode="numeric"></label>
   </div>
   <div class="tools" id="tools" hidden>
@@ -351,6 +351,7 @@ dialog.form textarea{height:38vh}
         <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
         <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
       </div>
+      <label class="tl" title="This card gets the deck's theme. Unticked, it stays neutral"><input type="checkbox" id="sthemed"> Themed</label>
       <label class="tl" title="Leave this card out: no pick needed, nothing on the PC, not printed"><input type="checkbox" id="sskip"> Skip this card</label>
       <label class="nlab" for="snote">Notes</label>
       <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
@@ -426,14 +427,20 @@ let sizeTimer = null;
 function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
-const FLAGS = ['textless', 'hold', 'skip'];   // skip: the card is left out of everything (a Poison Counter the table does not need)   // per-card ticks in the sheet header; each travels in the export and the zip
+const FLAGS = ['textless', 'hold', 'skip', 'themed'];   // themed: this card gets the deck's theme; unticked, it stays neutral   // skip: the card is left out of everything (a Poison Counter the table does not need)   // per-card ticks in the sheet header; each travels in the export and the zip
 // Per-card records and the deck's settings: all of them travel with the picks (sync, a rebuild, the export).
 // cmode: slug -> 'framed' | 'recompose', a card that leaves the deck's mode. sfx: slug -> 'on' | 'off'. set: { mode, theme, dpi }.
 // status: { made, cards: slug -> { stage, url } }, the PC's state from scripts/proxy_status.py (Import picks takes that file).
 const SHARED = [...FLAGS, 'frame', 'notes', 'cmode', 'sfx', 'set', 'status'];
 // Recompose themes: id -> { label, prompt, sfx, none }. Written by scripts/picker_themes.py from gpt-mode/themes.json.
 const THEMES = /*THEMES*/{"silver-age-comic":{"label":"Silver Age comic","prompt":"Purpose: full-bleed art for a printed Magic: The Gathering proxy card. Image 1 is the card's original artwork. Redraw it, recomposed into a 5:7 portrait. Draw the whole picture as a 1960s Silver Age comic book panel: the original's content in comic ink and print. Generate the image now, with no questions, no plan and no text reply.\n\nIMAGE 1\nOne job: it is the content to redraw. Its shape is not the output's shape.\n\nCARD IDENTITY: KEEP WHAT THE ORIGINAL SHOWS\nA player who knows this card must know the result at a glance as the same card's art. The composition changes to suit the portrait shape. What the picture shows stays.\n- Every figure, creature and focal object in the original appears in the result: the same number, the same identity, the same pose and action, the same costume, armour, weapons and colours of clothing.\n- Faces keep their expression and direction of gaze. Hands keep their grip and gesture.\n- The moment stays the same moment: whatever is hitting, flying, breaking, glowing or casting in the original does exactly that in the result.\n- Remove every mark on top of the painting: the artist's signature, copyright lines, watermarks, logos and set symbols. Paint the scene behind each one.\n\nSCENE: RECOMPOSE INTO 5:7 PORTRAIT\n- The original is rarely 5:7. Rebuild the same scene as a tall portrait. Where the original is wide, extend the scene up into sky, ceiling or canopy and down into ground, floor or water, in the original's own perspective and setting.\n- You may move secondary elements a little closer to the centre so they stay in the picture. Never cut off the main subject, and never shrink it to a small figure in a large empty scene: it fills a good share of the picture.\n- Continue only what the original shows: its architecture, terrain, sky and debris. Invent no new characters, creatures, buildings or landmarks.\n- The COMPOSITION section says which part of the picture the card leaves open. Put the main subject's head, face and the focal action there.\n\nSTYLE: DENSE, GRITTY VINTAGE COMIC PRINT\n- Heavy black ink contours: strong outer silhouettes, thinner interior lines for anatomy, folds, joints and material changes.\n- Dense ink cross-hatching and feathered line work over the whole scene, the background included: stone, sky, cloth, skin, foliage and smoke all carry hatching that builds their form and shadow.\n- Halftone Ben-Day dot texture on almost every surface, in mid-tones and shadows, with dot size and density stepping to turn forms. No large plain or empty areas anywhere.\n- Deep black shadow masses and high contrast. Light comes in narrow bright cuts against dark.\n- Intense, dark, saturated colour: deep reds, oranges, greens, blues and purples, rich and heavy rather than pale or pastel. Colour sits in hard-edged areas inside the black lines; no soft gradients, airbrush, photographic shading or painterly blending.\n- A gritty, worn print texture across the whole image, like an old comic page printed on rough paper with heavy ink.\n- Detail everywhere: the subject is the richest, and the background is still fully drawn and textured.\n- Speed lines, impact bursts and radiating action lines where the original shows motion, impact or magic.\n- Light: keep the original's light source and direction. Translate its glow and shadow into flat colour, black masses and dot screens.\n\nFRAMING\n- Portrait orientation, 5:7 (width to height). Never return a landscape or square image.\n- Full bleed: the art runs to every edge. No panel border, no gutter, no white margin, no card frame.\n\nCONSTRAINTS\n- Lettering only as the SOUND EFFECT or NO LETTERING section says. No captions, speech balloons, logos, titles, signatures, numbers or card elements.\n- No new characters, creatures or focal objects.\n- Never repeat, mirror or tile part of the image to fill space.\n- Reply with the image only.\n\nPRIORITY\nThe sections after this prompt are SOUND EFFECT or NO LETTERING, ABOUT THIS CARD, COMPOSITION and CUSTOM INSTRUCTIONS FOR THIS CARD. ABOUT THIS CARD and COMPOSITION are information. When rules conflict:\n1. Custom instructions win over everything. Follow them exactly and keep every rule they do not touch.\n2. SOUND EFFECT or NO LETTERING comes next.\n3. This prompt comes last.\n\nCORRECTIONS\nA correction from me changes only what it names. Keep everything else exactly the same: the composition, the subject, the style, the lettering and the 5:7 portrait shape.\n","sfx":"SOUND EFFECT\nAdd one comic sound-effect word for the card's main action, the way a 1960s comic letters an impact or a blast.\n- Invent the word from the sound of the action: an impact, a crash, an explosion, a zap, a whoosh, a roar. Make it an invented onomatopoeia, never a plain English word such as CRASH, BANG or BOOM. Spell it as a comic would, with repeated letters and an exclamation mark (for example KRAKOOM!, ZZZRAK!, FWHOOSH!, SKRAKK!). One word, or two joined by a hyphen.\n- Hand-drawn block capitals, large and bold, with jagged, splintered edges, filled with yellow, orange or red, a heavy black outline and a dark drop shadow, tilted along the action, distorted with energy and carrying the same gritty print texture as the art.\n- Place it in the open band between the title bar and the text box, near the action, over sky or background. It never covers a face, and it never touches the title bar.\n- Spell it correctly, letter for letter. It is the only text in the image.\n","none":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n"},"original":{"label":"None (original artist's style)","prompt":"Purpose: full-bleed art for a printed Magic: The Gathering proxy card. Image 1 is the card's original artwork. Redraw it, recomposed into a 5:7 portrait. Paint it in the original's own style and hand, so that it looks as if the artist had painted it at this shape. Generate the image now, with no questions, no plan and no text reply.\n\nIMAGE 1\nOne job: it is the content to redraw. Its shape is not the output's shape.\n\nCARD IDENTITY: KEEP WHAT THE ORIGINAL SHOWS\nA player who knows this card must know the result at a glance as the same card's art. The composition changes to suit the portrait shape. What the picture shows stays.\n- Every figure, creature and focal object in the original appears in the result: the same number, the same identity, the same pose and action, the same costume, armour, weapons and colours of clothing.\n- Faces keep their expression and direction of gaze. Hands keep their grip and gesture.\n- The moment stays the same moment: whatever is hitting, flying, breaking, glowing or casting in the original does exactly that in the result.\n- Remove every mark on top of the painting: the artist's signature, copyright lines, watermarks, logos and set symbols. Paint the scene behind each one.\n\nSCENE: RECOMPOSE INTO 5:7 PORTRAIT\n- The original is rarely 5:7. Rebuild the same scene as a tall portrait. Where the original is wide, extend the scene up into sky, ceiling or canopy and down into ground, floor or water, in the original's own perspective and setting.\n- You may move secondary elements a little closer to the centre so they stay in the picture. Never cut off the main subject, and never shrink it to a small figure in a large empty scene: it fills a good share of the picture.\n- Continue only what the original shows: its architecture, terrain, sky and debris. Invent no new characters, creatures, buildings or landmarks.\n- The COMPOSITION section says which part of the picture the card leaves open. Put the main subject's head, face and the focal action there.\n\nSTYLE: THE ORIGINAL'S OWN\n- Image 1 is the only style reference. Match it exactly: its medium (oil, acrylic, watercolour, gouache, ink, digital paint, whatever it is), its brushwork or line, its palette, its contrast, its level of finish and its texture.\n- Where the original is loose, stay loose. Where it is tight, stay tight. Where it shows canvas, paper grain or visible strokes, the new areas show the same.\n- New areas carry the same amount of detail as the nearest part of the original: no sharper, no smoother, no cleaner.\n- Do not improve, modernise, sharpen, smooth or add polish. No added glow, bloom, lens effects, extra saturation or cinematic lighting.\n- The result reads as one painting made in one sitting. No visible seam, no change of style, grain or sharpness between the original's content and the added scene.\n- Light: keep the original's light source, direction, colour and mood. New areas are lit by the same light.\n\nFRAMING\n- Portrait orientation, 5:7 (width to height). Never return a landscape or square image.\n- Full bleed: the art runs to every edge. No panel border, no gutter, no white margin, no card frame.\n\nCONSTRAINTS\n- Lettering only as the SOUND EFFECT or NO LETTERING section says. No captions, speech balloons, logos, titles, signatures, numbers or card elements.\n- No new characters, creatures or focal objects.\n- Never repeat, mirror or tile part of the image to fill space.\n- Reply with the image only.\n\nPRIORITY\nThe sections after this prompt are SOUND EFFECT or NO LETTERING, ABOUT THIS CARD, COMPOSITION and CUSTOM INSTRUCTIONS FOR THIS CARD. ABOUT THIS CARD and COMPOSITION are information. When rules conflict:\n1. Custom instructions win over everything. Follow them exactly and keep every rule they do not touch.\n2. SOUND EFFECT or NO LETTERING comes next.\n3. This prompt comes last.\n\nCORRECTIONS\nA correction from me changes only what it names. Keep everything else exactly the same: the composition, the subject, the style, the lettering and the 5:7 portrait shape.\n","sfx":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n","none":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n"}}/*THEMES*/;
-const setOf = d => ({ mode: 'framed', theme: Object.keys(THEMES)[0] || '', dpi: 600, ...(d.set || {}) });
+const setOf = d => ({ mode: 'framed', theme: '', dpi: 600, ...(d.set || {}) });   // no theme unless the operator types one (2026-12-12)
+// A card's theme: the deck's, and only when the card is ticked Themed. themeKey: the name as the PC and the library write it.
+const themeKey = d => slugify(setOf(d).theme || '');
+const themeOf = (d, e) => (d.themed || {})[e.slug] ? themeKey(d) : '';
+// The prompt a recompose card's Copy message uses: its theme's when the page knows it, the neutral one for an
+// unthemed card, none for a theme only Claude holds the words for.
+const promptOf = (d, e) => themeOf(d, e) ? THEMES[themeOf(d, e)] : THEMES.original;
 const modeOf = (d, e) => (d.cmode || {})[e.slug] || setOf(d).mode;
 const isRec = (d, e) => modeOf(d, e) === 'recompose';
 const autoSfx = e => /\b(Instant|Sorcery)\b/.test(e.type);   // as on the first Xenagos renders; same rule as gpt_batch.py
@@ -743,7 +750,7 @@ function renderChips() {
   { const t = fmtLine(D()); $('dfmt').textContent = t; $('dfmt').classList.toggle('bad', t.startsWith('Not legal')); }
   const d = D(), s = setOf(d), n = Object.fromEntries(STEPS.map(([k]) => [k, 0]));
   for (const e of d.entries) n[stepOf(d, e)]++;
-  $('dtag').textContent = `${d.entries.length - n.open} of ${d.entries.length} picked | ${s.mode === 'recompose' ? `Recompose${THEMES[s.theme] ? ': ' + THEMES[s.theme].label : ''}` : 'Framed'} | ${s.dpi} DPI`;
+  $('dtag').textContent = `${d.entries.length - n.open} of ${d.entries.length} picked | ${s.mode === 'recompose' ? `Recompose${s.theme ? ': ' + s.theme : ''}` : 'Framed'} | ${s.dpi} DPI`;
   $('menuDeck').textContent = `This deck: ${deck}`;
   const go = k => { filter = k; renderChips(); renderWall(); };
   const isStep = STEPS.some(([k]) => k === filter);
@@ -774,7 +781,11 @@ function stepOf(d, e) {
   return needsFrame(d, e) ? 'frame' : laneOfEntry(d, e);
 }
 function openDeck(name) {
-  deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
+  deck = name;
+  // Once per deck: the Themed tick is new. Before it, a recompose deck's theme was on every card and a new deck got
+  // the comic theme by default. ponytail: only the Xenagos deck was themed on purpose, so it keeps its theme on
+  // every card; any other deck starts with no theme.
+  { const d = store.decks[name]; if (d && !d.themed) { if (/^xenag/.test(name) && (d.set || {}).theme) d.themed = Object.fromEntries(d.entries.map(e => [e.slug, true])); else { d.themed = {}; if (d.set) d.set.theme = ''; } } } try { localStorage.setItem('mtgpp:deck', name); } catch {}
   const got = applyDefaults(D()); if (got) persist();
   $('tools').hidden = $('dset').hidden = false; renderChips(); renderWall();
   deckNote(D()); if (got) msg(`Global art and frame put on ${got} card${got === 1 ? '' : 's'}.`);
@@ -784,7 +795,7 @@ function showSet() {   // the deck settings row follows the open deck
   const d = D(); if (!d) return;
   const s = setOf(d);
   $('dmode').value = s.mode; $('dtheme').value = s.theme; if (document.activeElement !== $('ddpi')) $('ddpi').value = s.dpi;
-  $('dthemeL').hidden = s.mode !== 'recompose' && !Object.values(d.cmode || {}).includes('recompose');
+  $('dthemeL').hidden = false;
 }
 function setDeck(k, v) { const d = D(); d.set = { ...setOf(d), [k]: v }; persist(); renderChips(); renderWall(); }
 // Picks made before the page tried every printing: a Scryfall pick may have mtgpics art now, and a back face
@@ -883,7 +894,7 @@ function openSheet(e) {
 function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.skip || {})[cur.slug] || (d.cmode || {})[cur.slug] || (d.sfx || {})[cur.slug]); }
 function cardMode() {   // what the card's own controls show in its mode
   const rec = isRec(D(), cur);
-  const T = THEMES[setOf(D()).theme]; $('ssfxL').hidden = !rec || !T || T.sfx === T.none;   /* a theme with no sound effects has no choice to show */ $('fnext').textContent = rec || (D().picks[cur.slug] || {}).lib ? 'Next card' : 'Lock and next card';
+  const T = promptOf(D(), cur); $('ssfxL').hidden = !rec || !T || T.sfx === T.none;   /* a theme with no sound effects has no choice to show */ $('fnext').textContent = rec || (D().picks[cur.slug] || {}).lib ? 'Next card' : 'Lock and next card';
 }
 let sheetTimer = null;
 const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
@@ -1074,7 +1085,7 @@ function zoomLib(n) { zarts = galArts(cur); zn = n; $('zimg').classList.remove('
 // card takes the art's mode whatever the deck's mode is (the operator, 2026-12-12).
 // A themed art belongs to its theme: only a deck whose theme or name matches the tag may use it (the operator,
 // 2026-12-12: dinoized art "can only be selected within the corresponding deck"). Neutral art fits every deck.
-const artFits = a => !a.theme || a.theme === setOf(D()).theme || a.theme === deck;
+const artFits = a => !a.theme || a.theme === themeKey(D()) || a.theme === deck;
 function useArt(a) {
   if (!artFits(a) && (D().picks[cur.slug] || {}).lib !== a.id) return;
   const d = D();
@@ -1117,7 +1128,7 @@ const planText = u => u.model ? `${u.f.toFixed(2)}x ${u.model} to ${u.dpi} DPI${
 // the sound-effect or no-lettering block, the card, where the frame will sit, the operator's note. Claude's own
 // per-card notes (card-notes.json) are added on the PC only.
 function gptMessage(d, e) {
-  const T = THEMES[setOf(d).theme]; if (!T) return null;
+  const T = promptOf(d, e); if (!T) return null;
   const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e), note = ((d.notes || {})[e.slug] || '').trim();
   return [T.prompt.trim(), (sfxOf(d, e) ? T.sfx : T.none).trim(),
     `ABOUT THIS CARD (what the art depicts, to understand the subject)\n- Card: ${e.name}\n- Type: ${e.type}`,
@@ -1305,7 +1316,7 @@ function exportData() {
   const d = D();
   // v2 (2026-12-11): the deck's mode, theme and dpi, and each card's own mode and sound effect, both resolved, so
   // the PC scripts read them as they are. A recompose card's frame is unlocked and carries only its shape: the PC lays the art out.
-  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), basics: d.basics || [], list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
+  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), theme: themeKey(d), basics: d.basics || [], list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
     cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, mode: modeOf(d, e), sfx: sfxOf(d, e), pick: d.picks[e.slug] || null, frame: frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
 }
 async function doExport() {
@@ -1330,7 +1341,7 @@ async function doImport(file) {
   for (const c of data.cards) if (typeof c.note === 'string' && c.note && d.entries.some(e => e.slug === c.slug)) (d.notes = d.notes || {})[c.slug] = c.note;
   if (data.schema.endsWith('v2')) {   // the deck's settings, and each card that differs from them
     const MODES = ['framed', 'recompose'], dpi = Number(data.dpi);
-    d.set = { ...setOf(d), ...(MODES.includes(data.mode) ? { mode: data.mode } : {}), ...(THEMES[data.theme] ? { theme: data.theme } : {}), ...(dpi >= 150 && dpi <= 2400 ? { dpi } : {}) };
+    d.set = { ...setOf(d), ...(MODES.includes(data.mode) ? { mode: data.mode } : {}), ...(typeof data.theme === 'string' ? { theme: data.theme.slice(0, 60) } : {}), ...(dpi >= 150 && dpi <= 2400 ? { dpi } : {}) };
     for (const c of data.cards) {
       const e = d.entries.find(x => x.slug === c.slug); if (!e) continue;
       d.cmode = d.cmode || {}; d.sfx = d.sfx || {};
@@ -1436,8 +1447,8 @@ function frDraw() {
     return;
   }
   if (fr.rec) {
-    const T = THEMES[setOf(d).theme], u = planOf(d, fr.e);
-    facts([art, ['ChatGPT redraws the whole art', 'gpt'], T ? [`Theme: ${T.label}`] : ['This deck has no theme yet', 'bad'],
+    const T = promptOf(d, fr.e), u = planOf(d, fr.e), th = themeOf(d, fr.e);
+    facts([art, ['ChatGPT redraws the whole art', 'gpt'], [th ? `Theme: ${setOf(d).theme}` : 'Neutral, no theme'], th && !T ? ['Theme prompt: on the PC only'] : null,
       fr.r !== 'std' ? ['Tall or wide: PC batch only', 'gpt', 'ChatGPT returns a 5:7 image; the PC batch cuts this shape out of it. Copy message on the phone makes a 5:7 card.'] : null,
       [`Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}`], [`Then ${planText(u)}`, u.short ? 'bad' : 'up']]);
     return;
@@ -1829,9 +1840,9 @@ $('form').onsubmit = async ev => {
   finally { $('save').disabled = false; }
 };
 $('editList').onclick = () => { $('dname').value = deck; $('dlist').value = D().list; $('dlg').showModal(); };
-for (const [id, T] of Object.entries(THEMES)) { const o = el('option', '', T.label); o.value = id; $('dtheme').append(o); }
+for (const [id, T] of Object.entries(THEMES)) if (id !== 'original') { const o = el('option'); o.value = id; o.label = T.label; $('dthemes').append(o); }
 $('dmode').onchange = ev => setDeck('mode', ev.target.value);
-$('dtheme').onchange = ev => setDeck('theme', ev.target.value);
+$('dtheme').onchange = ev => setDeck('theme', ev.target.value.trim().slice(0, 60));
 $('ddpi').onchange = ev => { const v = Math.round(Number(ev.target.value)); if (v >= 150 && v <= 2400) setDeck('dpi', v); else { msg('The DPI is a number from 150 to 2400.', true); showSet(); } };
 // The card's own mode and sound effect: an empty choice follows the deck (mode) or the card's type (sound effect).
 for (const [id, key] of [['smode', 'cmode'], ['ssfx', 'sfx']]) $(id).onchange = ev => {
