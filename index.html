@@ -1025,7 +1025,7 @@ function renderGallery() {
   arts.forEach((a, n) => {
     const b = el('button', 'tile' + (p && p.lib === a.id ? ' on' : '')), i = el('img'), t = el('span', 'tags');
     i.alt = ''; libSrc(i, a, 't');
-    t.append(el('span', 'tag ' + a.mode, a.mode === 'recompose' ? 'Recompose' : 'Framed'), el('span', 'tag', a.theme || 'Neutral'), el('span', 'tag', `${dpiOf(a)} DPI`), el('span', 'tag', a.deck));
+    t.append(el('span', 'tag ' + a.mode, a.mode === 'recompose' ? 'Recompose' : 'Framed'), el('span', 'tag', a.theme || 'Neutral'), el('span', 'tag', `${dpiOf(a)} DPI`), el('span', 'tag', `made in ${a.deck}`));   // the deck it came from, not a theme
     b.setAttribute('aria-label', `View finished ${a.mode} art${a.theme ? ', theme ' + a.theme : ''}, made in ${a.deck}`);
     b.append(i, t); b.onclick = () => zoomLib(n); g.append(b);
   });
