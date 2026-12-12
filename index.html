@@ -127,6 +127,7 @@ dialog.menu .chips{flex-wrap:wrap}
 .src.scryfall{background:var(--C);color:#1d1a2b}
 .ub{position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
 .tile.on .ub{top:34px}
+.sfind{max-width:1240px;margin:8px auto 0;padding:0 max(3vw,16px)}.sfind input{width:100%;min-height:44px;font-size:16px}
 .gal{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px) 18px}
 .gal h4{font:800 17px Rubik,sans-serif;margin:0 0 4px}
 .gal .tile img{aspect-ratio:5/7}
@@ -337,6 +338,7 @@ dialog.form textarea{height:38vh}
       <select id="fratio" aria-label="Card shape"></select>
     </div>
   </section>
+  <div class="sfind" id="sfindBox" hidden><input id="sfind" type="search" autocomplete="off" placeholder="Find art: set code, number or artist (DMU, 281, Villeneuve)" aria-label="Find art by set, number or artist"></div>
   <div class="sbody" id="sbody"></div>
   <!-- Finished art of this card from every deck (the PC's library): view one, or take it as this card's art. -->
   <section class="gal" id="gal" aria-labelledby="galT">
@@ -878,7 +880,7 @@ function slot(e) {
 }
 
 function openSheet(e) {
-  cur = e; shown = PAGE;
+  cur = e; shown = PAGE; $('sfind').value = '';
   $('stitle').textContent = e.back_of ? `${e.name} (back of ${e.back_of})` : e.name;
   $('sstripe').style.background = manaFill(e.colors);
   for (const f of FLAGS) $('s' + f).checked = !!(D()[f] || {})[e.slug];
@@ -900,10 +902,14 @@ let sheetTimer = null;
 const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
 function renderSheet(keepScroll) {
   const e = cur, d = D(), body = $('sbody'), tabs = $('tabs'), y = $('sheet').scrollTop;
-  const opts = e.opts.slice(0, shown);
+  // The search box: every word must be in the art's set, number, artist or mtgpics path. A land has 600 arts.
+  const words = $('sfind').value.toLowerCase().split(' ').filter(Boolean);
+  const all = words.length ? e.opts.filter(o => { const t = `${o.set} ${o.num} ${o.artist} ${o.mp || ''} ${(o.alts || []).join(' ')}`.toLowerCase(); return words.every(w => t.includes(w)); }) : e.opts;
+  $('sfindBox').hidden = e.opts.length <= 12;
+  const opts = all.slice(0, shown);
   view = opts.map(o => o).sort((a, b) => tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
   body.replaceChildren(); tabs.replaceChildren();
-  const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', `${e.opts.length} arts`].filter(Boolean).join(' | ');
+  const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
   const strip = el('div', 'strip'); body.append(strip);
@@ -917,7 +923,7 @@ function renderSheet(keepScroll) {
     for (const [o, n] of inT) g.append(tile(o, n, t, d.picks[e.slug]));
     sec.append(h, el('p', '', TIERS[t][1]), g); strip.append(sec);
   });
-  if (e.opts.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, e.opts.length - shown)} more of ${e.opts.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
+  if (all.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, all.length - shown)} more of ${all.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
   renderGallery(); cardMode();
   if (keepScroll) $('sheet').scrollTop = y;
   frameButton(); showFrame();
@@ -1795,6 +1801,7 @@ function ask(text) { return new Promise(res => { $('askText').textContent = text
 
 // ---------- events ----------
 $('sclose').onclick = closeSheet;
+$('sfind').oninput = () => { shown = PAGE; rerender(); };
 $('sdone').onclick = closeSheet;
 let noteTimer = null;   // the note is kept at once; the save to storage and sync waits half a second after the last key
 $('snote').oninput = ev => { const d = D(), v = ev.target.value; d.notes = d.notes || {}; if (v.trim()) d.notes[cur.slug] = v; else delete d.notes[cur.slug]; clearTimeout(noteTimer); noteTimer = setTimeout(persist, 500); };
