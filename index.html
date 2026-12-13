@@ -1528,10 +1528,12 @@ function frFill(axis) {   // the box exactly spans the art across (x) or down (y
 }
 function frZoom(m) {
   if (!fr || fr.lock) return;
-  const cx = fr.x + fr.w / 2, cy = fr.y + frH() / 2, R = RATIOS[fr.r][0];
+  // The anchor is the art's centre (the operator, 2026-12-13): the art grows or shrinks equally on all sides, and a
+  // box off the centre keeps its place relative to the art.
+  const R = RATIOS[fr.r][0], ax = fr.iw / 2, ay = fr.ih / 2;
   const w = Math.min(Math.max(fr.w * m, 40), (fr.iw + fr.ih) * 6), stop = $('fsnap').checked ? zoomStop(fr.w, w, [fr.iw, fr.ih * R], SNAP / fr.s) : w;
   if (stop === fr.iw && stop !== w) frFill('x'); else if (stop === fr.ih * R && stop !== w) frFill('y');
-  else { fr.w = w; fr.x = cx - fr.w / 2; fr.y = cy - frH() / 2; }
+  else { const k = w / fr.w; fr.x = ax + (fr.x - ax) * k; fr.y = ay + (fr.y - ay) * k; fr.w = w; }
   frFit(); frSaveSoon();
 }
 // The frame panel sits in the card sheet under the arts and always shows the picked art. Picking another art keeps
