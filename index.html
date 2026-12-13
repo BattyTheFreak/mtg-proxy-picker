@@ -1678,7 +1678,7 @@ function pvFrame(e, c, tl, dfc) {
   const tint = pvTint(F), pairCols = tint.box.length > 1 ? PV_PAIR.find(x => F.colors.every(k => x.includes(k))) : '';
   if (pairCols) cols.splice(0, 2, PV_COL[pairCols[0]], PV_COL[pairCols[1]]);
   const lined = (d, fill, op, w) => `<path d="${d}" fill="${fill}" fill-opacity="${op}" stroke="#000" stroke-width="${w + 18}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#pvg)" stroke-width="${w}" stroke-linejoin="round"/>`;
-  const bar = (x0, y0, x1, y1) => { const a = X(x0) + 22, b = X(x1) - 22, u = Y(y0), v = Y(y1), m = (v - u) * 0.28; return lined(`M${a} ${u} H${b} C${b + 14} ${u + m * 0.4} ${b + 44} ${u + m} ${b + 44} ${(u + v) / 2} C${b + 44} ${v - m} ${b + 14} ${v - m * 0.4} ${b} ${v} H${a} C${a - 14} ${v - m * 0.4} ${a - 44} ${v - m} ${a - 44} ${(u + v) / 2} C${a - 44} ${u + m} ${a - 14} ${u + m * 0.4} ${a} ${u} Z`, tint.bar, 0.7, 16); };   // the ends bulge, as on the render
+  const bar = (x0, y0, x1, y1) => { const a = X(x0) + 22, b = X(x1) - 22, u = Y(y0), v = Y(y1), m = (v - u) * 0.28; return lined(`M${a} ${u} H${b} C${b + 14} ${u + m * 0.4} ${b + 44} ${u + m} ${b + 44} ${(u + v) / 2} C${b + 44} ${v - m} ${b + 14} ${v - m * 0.4} ${b} ${v} H${a} C${a - 14} ${v - m * 0.4} ${a - 44} ${v - m} ${a - 44} ${(u + v) / 2} C${a - 44} ${u + m} ${a - 14} ${u + m * 0.4} ${a} ${u} Z`, tint.bar, setOf(D()).mode === 'framed' ? 0.7 : 0.5, 16); };   // the ends bulge, as on the render; bars 50%, a framed deck 70%
   const poly = (pts, fill) => `<path d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="${fill}" stroke="#000" stroke-width="8"/>`;
   // text boxes: positions in % of the cut card (it starts 150 canvas px in on every side)
   const box = (x0, y0, x1, y1) => `left:${(X(x0) - 150) / 29.64}%;top:${(Y(y0) - 150) / 41.4}%;width:${X(x1 - x0) / 29.64}%;height:${Y(y1 - y0) / 41.4}%`;
@@ -1689,7 +1689,7 @@ function pvFrame(e, c, tl, dfc) {
   }
   s.push(bar(0.0898, 0.0705, 0.9102, 0.138));
   if (dfc) s.push(poly([[0.0675, 0.104], [0.085, 0.080], [0.11, 0.0705], [0.15, 0.0705], [0.15, 0.138], [0.11, 0.138], [0.085, 0.128]], 'url(#pvg)'));
-  if (!tl) s.push(lined(`M${X(0.103)} ${Y(top + 0.0655)} H${X(0.897)} V${Y(0.9)} H${X(0.103)} Z`, 'url(#pvb)', setOf(D()).mode === 'framed' ? 0.7 : 0.55, 12));   /* proxyshop_headless.py: 55%, a framed deck keeps 70% */
+  if (!tl) s.push(lined(`M${X(0.103)} ${Y(top + 0.0655)} H${X(0.897)} V${Y(0.9)} H${X(0.103)} Z`, 'url(#pvb)', setOf(D()).mode === 'framed' ? 0.7 : 0.3, 12));   /* proxyshop_headless.py: 30%, a framed deck keeps 70% */
   s.push(bar(0.0905, top - 0.0015, 0.9095, top + 0.0655));
   const ptBox = tl ? [0.759, 0.838, 0.910, 0.894] : [0.753, 0.8635, 0.905, 0.917], oc = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]; };
   if (F.pt) s.push(lined(`M${oc(...ptBox).map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z`, tint.bar, 1, 12));
