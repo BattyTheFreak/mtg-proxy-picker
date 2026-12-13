@@ -659,9 +659,13 @@ async function buildDeck(name, text, keepPicks) {
       opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
       // Every other mtgpics scan filed under this name (tokens, back faces, sets mtgpics numbers its own way): the
-      // number guess in measure() cannot reach them, so each becomes its own art to pick, on the first printing's set and number.
+      // number guess in measure() cannot reach them, so each becomes its own art to pick, credited to its own printing
+      // (printOf), or to the first one when Scryfall has no printing that fits.
       if (opts.length) { const tried = new Set(opts.flatMap(o => [o.k, ...(o.alts || [])]).map(mpPath));
-        for (const mp of AX[normName(r.kind === 'token' ? c.name : nm)] || []) if (!tried.has(mp)) opts.push({ k: 'mp:' + mp, set: opts[0].set, num: opts[0].num, artist: opts[0].artist, id: opts[0].id, mp, ...(opts[0].back ? { back: true } : {}) }); }
+        for (const mp of AX[normName(r.kind === 'token' ? c.name : nm)] || []) if (!tried.has(mp)) {
+          const v = printOf(mp, variants), o = (v && optionOf(v, fi == null ? null : (splitFaces(v) ? fi : null))) || opts[0];
+          opts.push({ k: 'mp:' + mp, set: o.set, num: o.num, artist: o.artist, id: o.id, mp, ...(o.back ? { back: true } : {}) });
+        } }
       const front = fi ? c.card_faces[0].name : nm;
       entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts,
         chars: rulesChars((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''),   // sizes the text box in the framing view
@@ -677,7 +681,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 5, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 6, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -688,6 +692,7 @@ async function buildDeck(name, text, keepPicks) {
     if (o.k !== p.k) { const f = (store.decks[name].done || {})[s]; if (f && f.k === p.k) f.k = o.k; p.k = o.k; }
   }
   applyDefaults(store.decks[name]);
+  if (recredit(store.decks[name])) store.decks[name].updated = (store.decks[name].updated || 0) + 1;   // just newer than the same copy in the gist, never newer than a real edit
   persist();
   progress(0, 0);
   deckNote(store.decks[name]);
@@ -702,6 +707,25 @@ const pad3 = n => /^\d+$/.test(n) ? n.padStart(3, '0') : n;
 const MP = /*MP*/{"10e":"xth","2ed":"abu","3ed":"rev","4ed":"4th","5dn":"fda","5ed":"5th","6ed":"6th","7ed":"7th","8ed":"8th","9ed":"9th","a25":"25m","aacr":null,"ablb":null,"abro":null,"acmm":null,"adft":null,"admu":null,"aecl":null,"aeoe":null,"afdn":null,"afin":null,"ainr":null,"akhm":null,"ala":"soa","alci":null,"all":null,"amh1":"as1","amkm":null,"amom":null,"anb":"an2","aone":null,"aotj":null,"apc":"apo","arb":"alr","arc":"ard","arn":"ara","asos":null,"aspm":null,"astx":null,"atdm":null,"atla":null,"atq":null,"awoe":null,"aznr":null,"bbd":null,"bfz":null,"bok":"bek","bro":"tbw","c13":"13c","c14":"14c","c15":"15c","c16":"16c","c17":"17c","c20":null,"chk":null,"chr":null,"cm1":"cma","cm2":null,"cma":"can","cn2":null,"csp":"col","dci":null,"dd1":"evg","dd2":"jvc","ddc":"dvd","ddd":"gvl","dde":"pvc","ddf":"evt","ddg":"kvd","ddh":"avn","ddi":"vvk","ddj":"ivg","ddk":"svt","ddl":"hvm","ddm":"jvv","ddn":"svc","ddo":"evk","ddp":"zve","ddq":"bvc","ddr":"nvo","dds":"mvm","ddu":null,"dkm":null,"dom":null,"dpa":"dop","drb":"fvd","drk":"dar","dst":"drs","dvd":null,"e01":"and","e02":"eoi","evg":null,"exp":"zex","fem":null,"gpt":"gui","gs1":null,"gvl":null,"h09":"sli","hml":null,"hop":"pcd","isd":null,"itp":"i2p","jmp":null,"jvc":null,"kld":null,"ktk":null,"lgn":"lgi","lrw":"lor","m10":"10m","m11":"11m","m12":"12m","m13":"13m","m14":null,"m15":"15m","mb2":null,"me1":"1me","me2":"2me","me3":"3me","me4":null,"mm2":null,"mm3":"mmc","mmq":"mer","mp2":"aki","mps":"kli","oarc":"arc","ogw":null,"om1":null,"ori":null,"p02":"psa","pc2":"2pd","pca":null,"pcy":"pro","pd2":"fir","pd3":"gra","pls":"pla","plst":"tli","por":null,"puma":"uma","roe":null,"s00":"s2k","scg":"sco","shm":"sha","slc":null,"soa":"ssa","soi":null,"sok":"sak","sta":"stm","sth":"str","tmp":"tem","uds":"urd","ugl":"ung","ulg":"url","uma":"ulm","unh":null,"usg":"urs","ust":null,"v09":"fve","v10":"fvr","v11":"fvl","v12":"fre","v13":"fvt","v14":"anh","v15":"fva","v16":"fvo","v17":"ftr","w16":"16w","w17":"17w","war":null,"wth":"wea","xln":null}/*MP*/;
 // null: that code is another set's folder on mtgpics, so the set goes to Scryfall only.
 const mpPath = k => { const [s, n] = k.split('/'); return MP[s] === null ? null : `${MP[s] || s}/${pad3(n)}`; };
+// The printing an mtgpics scan shows: its set and number (a token's is 900 plus its own), else its set when all the
+// card's printings there share one artist (mtgpics numbers some sets its own way). The card's name already matched, so a
+// "null" folder is safe. Not for tokens: "Dinosaur" 3/1 and 3/3 share the name, so the set alone proves nothing.
+function printOf(mp, prints) {
+  const [s, n] = mp.split('/'), inSet = prints.filter(v => [v.set, MP[v.set]].includes(s)), tok = prints.find(v => v.set === 't' + s && 900 + Number(v.collector_number) === Number(n));
+  const at = x => inSet.find(v => pad3(v.collector_number) === x);
+  return tok || at(n) || at(n.replace(/_\d+$/, '')) || (new Set(inSet.map(v => v.artist)).size === 1 ? inSet[0] : null);
+}
+console.assert((() => { const P = [{ set: 'msc', collector_number: '358', artist: 'A' }, { set: 'isd', collector_number: '130', artist: 'B' }, { set: 'tlci', collector_number: '9', artist: 'C' }];
+  return printOf('isd/130', P) === P[1] && printOf('isd/130_1', P) === P[1] && printOf('lci/909', P) === P[2] && printOf('lci/910', P) === null && printOf('isd/999', P) === P[1] && printOf('dci/1', P) === null; })(), 'printOf');
+// Picks made before printOf hold the first printing's credit: give each the credit its option has now.
+function recredit(d) {
+  let n = 0;
+  for (const e of d.entries) {
+    const p = d.picks[e.slug], o = p && !p.lib && p.k.startsWith('mp:') && e.opts.find(o => o.k === p.k);
+    if (o && (p.set !== o.set || p.num !== o.num || p.artist !== o.artist)) { p.set = o.set; p.num = o.num; p.artist = o.artist; n++; }
+  }
+  return n;
+}
 const mpArt = p => p && `https://www.mtgpics.com/pics/art/${p}.jpg`;
 const mtgpicsUrl = k => mpArt(mpPath(k));
 // mtgpics-art.json: card name -> every scan mtgpics files under it (scripts/mtgpics_art.py builds it). Loaded once.
@@ -1128,7 +1152,7 @@ const baseLane = (d, e) => {
   // Finished art from the library: no frame, no ChatGPT. Judged by height, as upscale.py does: an art made a few
   // pixels narrow of 5:7 is still full height.
   if (p.lib) return p.h >= setOf(d).dpi * 3.5 ? 'ready' : 'upscale';
-  if (isRec(d, e) || ((d.notes || {})[e.slug] || '').trim()) return 'gpt';
+  if (isRec(d, e) || gptNote(d, e)) return 'gpt';
   const f = frameOf(d, e); return f && f.lock ? (hangs(f, p) ? 'gpt' : f.w >= readyW(d) ? 'ready' : 'upscale') : laneOf(p, d);
 };
 // A finished ChatGPT image goes to upscaling, as gpt_batch.py leaves it.
@@ -1141,12 +1165,14 @@ function planOf(d, e) {
   return upPlan(h, setOf(d).dpi);
 }
 const planText = u => u.model ? `${u.f.toFixed(2)}x ${u.model} to ${u.dpi} DPI${u.short ? ' (short at 4x)' : ''}` : 'no upscale';
+// The note without its "skip proxyshop" line: that is an order to the PC's pipeline (split_note in proxy.py).
+const gptNote = (d, e) => ((d.notes || {})[e.slug] || '').replace(/^[ \t]*skip (?:the )?proxy ?shop(?: frame)?[ \t.!]*$\n?/gim, '').trim();
 // The ChatGPT message for a recompose card, built as gpt_batch.py builds it (recompose_card): the theme's prompt,
 // the sound-effect or no-lettering block, the card, where the frame will sit, the operator's note. Claude's own
 // per-card notes (card-notes.json) are added on the PC only.
 function gptMessage(d, e) {
   const T = promptOf(d, e); if (!T) return null;
-  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e), note = ((d.notes || {})[e.slug] || '').trim();
+  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e), note = gptNote(d, e);
   return [T.prompt.trim(), (sfxOf(d, e) ? T.sfx : T.none).trim(),
     `ABOUT THIS CARD (what the art depicts, to understand the subject)\n- Card: ${e.name}\n- Type: ${e.type}`,
     'COMPOSITION (heights from the top of the 5:7 result)\n'
@@ -1501,7 +1527,7 @@ function applyDefaults(d, force) {
     if (force) { delete (d.frame || {})[e.slug]; delete (d.textless || {})[e.slug]; }
     const a = x.pick.lib && libArt(x.pick.lib);   // a library art: taken as it is, with its mode; it waits until the index has loaded
     const o = x.pick.lib ? a && x.pick : e.opts.find(o => o.k === x.pick.k || (o.alts || []).includes(x.pick.k)); if (!o) continue;
-    d.picks[e.slug] = { ...x.pick, k: o.k, ...(a ? { w: a.w, h: a.h } : {}) };
+    d.picks[e.slug] = { ...x.pick, k: o.k, ...(o.mp ? { set: o.set, num: o.num, artist: o.artist } : {}), ...(a ? { w: a.w, h: a.h } : {}) };
     if (a) { d.cmode = d.cmode || {}; if (a.mode !== setOf(d).mode) d.cmode[e.slug] = a.mode; else delete d.cmode[e.slug]; }
     if (x.frame) (d.frame = d.frame || {})[e.slug] = { ...x.frame, k: o.k };
     if (x.textless) (d.textless = d.textless || {})[e.slug] = true;
@@ -1786,6 +1812,7 @@ async function syncNow() {
         quiet = true;
         try { if (!L || L.list !== R.list) await buildDeck(n, R.list, true); } finally { quiet = false; }
         Object.assign(store.decks[n], { picks: R.picks, updated: R.updated }, Object.fromEntries(SHARED.map(f => [f, R[f] || {}])));
+        if (recredit(store.decks[n])) { store.decks[n].updated++; syncAgain = true; }   // a device not refreshed yet sent the old credit
       } else if (L && (!R || (L.updated || 0) > R.updated)) { r.decks[n] = shared(L); push = true; }   // newer here: send it
     }
     if (push) await gh(`/gists/${sync.gist}`, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(r) } } }) });
@@ -1883,7 +1910,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 5 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => d.v < 6 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
