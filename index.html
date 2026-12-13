@@ -402,6 +402,8 @@ const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').r
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const API = 'https://api.scryfall.com';
 const KEY = 'mtgpp:v1', SIZES = 'mtgpp:sizes:v2';   // v2: measured with every printing tried on mtgpics
+// The operator's own basics, Dominaria United's stained-glass full arts (DMU 277-281): they lead their land's list.
+const isOwn = o => [o.k, ...(o.alts || [])].some(k => /^dmu\/(27[7-9]|28[01])$/.test(k));
 const PAGE = 60;                       // tiles loaded at a time in the pick sheet
 const NAMES = { mtgpics: 'mtgpics', scryfall: 'Scryfall' };
 const TIERS = [
@@ -419,6 +421,8 @@ store.gone = store.gone || {};
 // (kept, so sync carries the removal). A deck takes it only on a card with no pick of its own.
 store.defaults = store.defaults || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
 try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; localStorage.removeItem('mtgpp:sizes:v1'); } catch {}
+// A lost connection looks like a missing image, so those are tried again on each visit; so is an own basic that fell back to a crop.
+for (const [k, s] of Object.entries(sizes)) if (s.src === 'none' || (s.src !== 'mtgpics' && isOwn({ k }))) delete sizes[k];
 let refreshing = false;   // true while Refresh all runs
 let quiet = false;   // true while a sync writes into the store: those writes are not new changes
 function persist() {
@@ -652,9 +656,7 @@ async function buildDeck(name, text, keepPicks) {
         o.ub = Boolean(o.ill && licensed.has(o.ill));
         opts.push(o);
       }
-      // The operator's own basics, Dominaria United's stained-glass full arts (DMU 277-281), lead their land's list.
-      const sg = o => /^dmu\/(27[7-9]|28[01])$/.test(o.k) || (o.alts || []).some(a => /^dmu\/(27[7-9]|28[01])$/.test(a));
-      opts.sort((a, b) => (sg(b) - sg(a)) || (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
+      opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
       // Every other mtgpics scan filed under this name (tokens, back faces, sets mtgpics numbers its own way): the
       // number guess in measure() cannot reach them, so each becomes its own art to pick, on the first printing's set and number.
@@ -675,7 +677,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 4, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 5, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -908,17 +910,22 @@ function renderSheet(keepScroll) {
   const e = cur, d = D(), body = $('sbody'), tabs = $('tabs'), y = $('sheet').scrollTop;
   // The search box: every word must be in the art's set, number, artist or mtgpics path. A land has 600 arts.
   const words = $('sfind').value.toLowerCase().split(' ').filter(Boolean);
-  const all = words.length ? e.opts.filter(o => { const t = `${o.set} ${o.num} ${o.artist} ${o.mp || ''} ${(o.alts || []).join(' ')}`.toLowerCase(); return words.every(w => t.includes(w)); }) : e.opts;
+  const all = words.length ? e.opts.filter(o => { const t = (o.mp || `${o.set} ${o.num} ${o.artist} ${(o.alts || []).join(' ')}`).toLowerCase(); return words.every(w => t.includes(w)); }) : e.opts;
   $('sfindBox').hidden = e.opts.length <= 12;
-  const opts = all.slice(0, shown);
-  view = opts.map(o => o).sort((a, b) => tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
+  const own = all.filter(isOwn), opts = [...own, ...all.filter(o => !isOwn(o)).slice(0, shown)];
+  view = opts.map(o => o).sort((a, b) => isOwn(b) - isOwn(a) || tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
   body.replaceChildren(); tabs.replaceChildren();
   const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
   const strip = el('div', 'strip'); body.append(strip);
+  if (own.length) {   // never hidden, whatever its size or a failed load
+    const sec = el('section', 'tier'), g = el('div', 'grid');
+    own.forEach((o, n) => g.append(tile(o, n, tier(o), d.picks[e.slug])));
+    sec.append(el('h4', '', 'Your basics'), el('p', '', 'The stained-glass land from Dominaria United.'), g); strip.append(sec);
+  }
   [0, 1, 2, 3, 4].forEach(t => {
-    const inT = view.map((o, n) => [o, n]).filter(([o]) => tier(o) === t && (info(o) || {}).src !== 'none');
+    const inT = view.map((o, n) => [o, n]).filter(([o]) => !isOwn(o) && tier(o) === t && (info(o) || {}).src !== 'none');
     if (t < 4) { const tab = el('button', 'tab'); tab.append(shapeEl(t), document.createTextNode(`${TIERS[t][0]} ${inT.length}`)); tab.disabled = !inT.length; tab.onclick = () => $('tier' + t).scrollIntoView({ behavior: 'smooth' }); tabs.append(tab); }
     if (!inT.length) return;
     const sec = el('section', 'tier'); sec.id = 'tier' + t;
@@ -927,7 +934,7 @@ function renderSheet(keepScroll) {
     for (const [o, n] of inT) g.append(tile(o, n, t, d.picks[e.slug]));
     sec.append(h, el('p', '', TIERS[t][1]), g); strip.append(sec);
   });
-  if (all.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, all.length - shown)} more of ${all.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
+  if (all.length - own.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, all.length - own.length - shown)} more of ${all.length - own.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
   renderGallery(); cardMode();
   if (keepScroll) $('sheet').scrollTop = y;
   frameButton(); showFrame();
@@ -1876,7 +1883,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 4 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => d.v < 5 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
