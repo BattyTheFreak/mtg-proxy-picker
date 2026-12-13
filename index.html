@@ -652,7 +652,9 @@ async function buildDeck(name, text, keepPicks) {
         o.ub = Boolean(o.ill && licensed.has(o.ill));
         opts.push(o);
       }
-      opts.sort((a, b) => (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
+      // The operator's own basics, Dominaria United's stained-glass full arts (DMU 277-281), lead their land's list.
+      const sg = o => /^dmu\/(27[7-9]|28[01])$/.test(o.k) || (o.alts || []).some(a => /^dmu\/(27[7-9]|28[01])$/.test(a));
+      opts.sort((a, b) => (sg(b) - sg(a)) || (b.tall - a.tall) || (b.rel > a.rel ? 1 : b.rel < a.rel ? -1 : 0));
       opts.forEach(o => { delete o.rel; if (!o.back) delete o.back; if (!o.tall) delete o.tall; if (!o.ub) delete o.ub; });
       // Every other mtgpics scan filed under this name (tokens, back faces, sets mtgpics numbers its own way): the
       // number guess in measure() cannot reach them, so each becomes its own art to pick, on the first printing's set and number.
@@ -673,7 +675,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 3, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 4, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -1874,7 +1876,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 3 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => d.v < 4 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
