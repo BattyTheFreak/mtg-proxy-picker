@@ -234,11 +234,12 @@ z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
 #fprev>img{position:absolute;max-width:none;pointer-events:none}
 #fprev svg{position:absolute;inset:0;width:100%;height:100%}
 #fprev .t{position:absolute;color:#fff;display:flex;align-items:center;white-space:nowrap;text-shadow:0 0 .3cqw #000}
-#fprev .nm{font:600 5.4cqw/1 var(--pvn)}#fprev .ty{font:600 4.2cqw/1 var(--pvn)}#fprev .pt{font:600 4.6cqw/1 var(--pvn);justify-content:center}
-#fprev .ar{font:600 2.35cqw/1 var(--pvn);font-variant:small-caps;letter-spacing:.04em}
+#fprev .nm{font:600 5.4cqw/1 var(--pvn)}#fprev .ty{font:600 4.48cqw/1 var(--pvn)}#fprev .pt{font:600 4.6cqw/1 var(--pvn);justify-content:center}
+#fprev .ar{font:600 2.8cqw/1 var(--pvn);font-variant:small-caps;letter-spacing:.04em}
 #fprev .mc{justify-content:flex-end;gap:.25cqw}#fprev .mc img{height:4.2cqw}
-#fprev .rt{position:absolute;color:#fff;font-family:var(--pvr);line-height:1.08;padding:.9cqw 1.4cqw;box-sizing:border-box;overflow:hidden;text-shadow:0 0 .3cqw #000}
-#fprev .rt p{margin:0 0 .35em}#fprev .rt .pvs1{float:right;width:0;height:calc(100% - 4.8cqw)}#fprev .rt .pvs2{float:right;clear:right;width:19%;height:4.8cqw}   /* keeps text off the P/T box */#fprev .rt img{height:.82em;vertical-align:-.08em;margin:0 .03em}
+#fprev .rt{position:absolute;color:#fff;font-family:var(--pvr);line-height:.985;padding:.9cqw 1.8cqw .9cqw 2.4cqw;box-sizing:border-box;overflow:hidden;text-shadow:0 0 .3cqw #000}
+#fprev .rt,#fprev .t{-webkit-text-stroke:.34cqw #000;paint-order:stroke fill}
+#fprev .rt p{margin:0 0 .28em}#fprev .rt p:last-child{margin:0}#fprev .rt .bu{padding-left:.75em;text-indent:-.75em}#fprev .rt .bu img{text-indent:0}#fprev .rt .pvs1{float:right;width:0;height:calc(100% - 4.8cqw)}#fprev .rt .pvs2{float:right;clear:right;width:19%;height:4.8cqw}   /* keeps text off the P/T box */#fprev .rt img{height:.82em;vertical-align:-.08em;margin:0 .03em}
 .go{background:var(--G);border-color:var(--G);color:#062b16}
 /* deck and card settings: a labelled select or number box */
 .dl{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;white-space:nowrap}
@@ -1657,25 +1658,41 @@ function pvFace(e, c) {   // the face this entry prints: a card with a picture p
   return { name: g('name'), mana: g('mana_cost') || '', type: g('type_line') || '', text: g('oracle_text') || '', pt: g('power') != null && g('power') !== '' ? `${g('power')}/${g('toughness')}` : g('loyalty') || g('defense') || '',
     colors: colors.length ? colors : /Land/.test(g('type_line') || '') ? c.color_identity || [] : [] };
 }
+// The tint of the bars and of the text box, [bar, box], measured on 20 dinos and Awakening renders (2026-12-13). Blue and
+// artifact cards were not among them: those two are guesses. A two-colour card has gold bars (a land: stone) and a box that
+// runs from one colour to the other, in Magic's own order.
+const PV_TINT = { W: ['#7c7269', '#847064'], U: ['#1d4f7c', '#24527a'], B: ['#2d2a27', '#32302d'], R: ['#933d2b', '#81382e'], G: ['#18492d', '#265132'], gold: ['#836a35', '#836a35'], land: ['#8c8276', '#8c8276'], grey: ['#7d7f83', '#7d7f83'] };
+const PV_PAIR = ['WU', 'UB', 'BR', 'RG', 'GW', 'WB', 'UR', 'BG', 'RW', 'GU'];
+function pvTint(F) {
+  const n = F.colors.length, land = /Land/.test(F.type), one = n === 1 ? F.colors[0] : n ? 'gold' : land ? 'land' : 'grey';
+  const pair = n === 2 ? [...PV_PAIR.find(x => F.colors.every(k => x.includes(k)))] : [one];
+  return { bar: PV_TINT[n > 1 && land ? 'land' : one][0], box: pair.map(k => PV_TINT[k][1]) };
+}
+console.assert(pvTint({ colors: ['B', 'W'], type: 'Creature' }).box[0] === PV_TINT.W[1] && pvTint({ colors: ['R', 'G'], type: 'Land' }).bar === PV_TINT.land[0] && pvTint({ colors: [], type: 'Artifact' }).bar === PV_TINT.grey[0], 'pvTint');
+// Rules text as Proxyshop sets it: curly apostrophes, an ability word in italics, a bullet's lines indented.
+const pvPara = p => { const b = p.startsWith('•'), m = /^(•\s*)?([A-Z][^—.,:{}]{1,40}) — /.exec(p), i = m ? (m[1] || '').length : 0;
+  const s = p.replace(/'/g, '’'); return `<p${b ? ' class="bu"' : ''}>${m ? pvSyms(s.slice(0, i)) + `<em>${pvSyms(s.slice(i, i + m[2].length))}</em>` + pvSyms(s.slice(i + m[2].length)) : pvSyms(s)}</p>`; };
 function pvFrame(e, c, tl, dfc) {
   const top = cardTextTop(D(), e), F = pvFace(e, c), X = v => v * 3264, Y = v => v * 4440;
   const cols = F.colors.length > 2 ? [PV_COL.gold] : F.colors.length ? F.colors.map(k => PV_COL[k]) : [PV_COL.grey];
-  const ptFill = F.colors.length > 1 ? PV_COL.gold : cols[0];
-  const bar = (x0, y0, x1, y1, r) => `<rect x="${X(x0)}" y="${Y(y0)}" width="${X(x1 - x0)}" height="${Y(y1 - y0)}" rx="${r}" fill="#000" fill-opacity=".7" stroke="url(#pvg)" stroke-width="26"/>`;
+  const tint = pvTint(F), pairCols = tint.box.length > 1 ? PV_PAIR.find(x => F.colors.every(k => x.includes(k))) : '';
+  if (pairCols) cols.splice(0, 2, PV_COL[pairCols[0]], PV_COL[pairCols[1]]);
+  const lined = (d, fill, op, w) => `<path d="${d}" fill="${fill}" fill-opacity="${op}" stroke="#000" stroke-width="${w + 18}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#pvg)" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const bar = (x0, y0, x1, y1) => { const a = X(x0) + 22, b = X(x1) - 22, u = Y(y0), v = Y(y1), m = (v - u) * 0.28; return lined(`M${a} ${u} H${b} C${b + 14} ${u + m * 0.4} ${b + 44} ${u + m} ${b + 44} ${(u + v) / 2} C${b + 44} ${v - m} ${b + 14} ${v - m * 0.4} ${b} ${v} H${a} C${a - 14} ${v - m * 0.4} ${a - 44} ${v - m} ${a - 44} ${(u + v) / 2} C${a - 44} ${u + m} ${a - 14} ${u + m * 0.4} ${a} ${u} Z`, tint.bar, 0.7, 16); };   // the ends bulge, as on the render
   const poly = (pts, fill) => `<path d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="${fill}" stroke="#000" stroke-width="8"/>`;
   // text boxes: positions in % of the cut card (it starts 150 canvas px in on every side)
   const box = (x0, y0, x1, y1) => `left:${(X(x0) - 150) / 29.64}%;top:${(Y(y0) - 150) / 41.4}%;width:${X(x1 - x0) / 29.64}%;height:${Y(y1 - y0) / 41.4}%`;
-  const s = [`<defs><linearGradient id="pvg" gradientUnits="userSpaceOnUse" x1="300" x2="2964">${cols.map((k, i) => `<stop offset="${cols.length > 1 ? i / (cols.length - 1) : 0}" stop-color="${k}"/>`).join('')}</linearGradient></defs>`];
+  const s = [`<defs><linearGradient id="pvg" gradientUnits="userSpaceOnUse" x1="300" x2="2964">${cols.map((k, i) => `<stop offset="${cols.length > 1 ? i / (cols.length - 1) : 0}" stop-color="${k}"/>`).join('')}</linearGradient><linearGradient id="pvb" gradientUnits="userSpaceOnUse" x1="336" x2="2928">${tint.box.map((k, i) => `<stop offset="${i ? 0.65 : 0.35}" stop-color="${k}"/>`).join('')}</linearGradient></defs>`];
   if (/Legendary/.test(F.type)) {   // the crown, the same outline as frameSVG's
     const half = [[0.073, 0.146], [0.073, 0.060], [0.08, 0.0565], [0.095, 0.058], [0.14, 0.069], [0.19, 0.072], [0.21, 0.055], [0.25, 0.066], [0.30, 0.0715], [0.38, 0.070], [0.42, 0.058], [0.45, 0.0525]];
     s.push(`<path d="M${[...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])].map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="none" stroke="url(#pvg)" stroke-width="26" stroke-linejoin="round"/>`);   /* an outline, as on the render: the art shows through */
   }
-  s.push(bar(0.0898, 0.0705, 0.9102, 0.138, 48));
+  s.push(bar(0.0898, 0.0705, 0.9102, 0.138));
   if (dfc) s.push(poly([[0.0675, 0.104], [0.085, 0.080], [0.11, 0.0705], [0.15, 0.0705], [0.15, 0.138], [0.11, 0.138], [0.085, 0.128]], 'url(#pvg)'));
-  s.push(bar(0.0905, top - 0.0015, 0.9095, top + 0.0655, 48));
-  if (!tl) s.push(`<rect x="${X(0.103)}" y="${Y(top + 0.0597)}" width="${X(0.794)}" height="${Y(0.9015 - top - 0.0597)}" rx="10" fill="#000" fill-opacity="${setOf(D()).mode === 'framed' ? 0.7 : 0.55}" stroke="url(#pvg)" stroke-width="12"/>`);   /* proxyshop_headless.py: 55%, a framed deck keeps 70% */
+  if (!tl) s.push(lined(`M${X(0.103)} ${Y(top + 0.0655)} H${X(0.897)} V${Y(0.9)} H${X(0.103)} Z`, 'url(#pvb)', setOf(D()).mode === 'framed' ? 0.7 : 0.55, 12));   /* proxyshop_headless.py: 55%, a framed deck keeps 70% */
+  s.push(bar(0.0905, top - 0.0015, 0.9095, top + 0.0655));
   const ptBox = tl ? [0.759, 0.838, 0.910, 0.894] : [0.753, 0.8635, 0.905, 0.917], oc = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]; };
-  if (F.pt) s.push(poly(oc(...ptBox), ptFill));
+  if (F.pt) s.push(lined(`M${oc(...ptBox).map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z`, tint.bar, 1, 12));
   const other = dfc && D().entries.find(x => x !== e && x.front === e.front);
   if (other) s.push(`<path d="M${[[0.073, 0.881], [0.09, 0.862], [0.455, 0.862], [0.476, 0.881], [0.455, 0.9007], [0.09, 0.9007]].map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="#000" fill-opacity=".7" stroke="url(#pvg)" stroke-width="10"/>`);
   const paras = F.text.split('\n').map(l => l.replace(/ ?\([^)]*\)/g, '').trim()).filter(Boolean);
@@ -1683,17 +1700,19 @@ function pvFrame(e, c, tl, dfc) {
     + `<div class="t nm" style="${box(dfc ? 0.165 : 0.115, 0.0705, 0.75, 0.138)}">${pvEsc(F.name)}</div>`
     + `<div class="t mc" style="${box(0.5, 0.0705, 0.888, 0.138)}">${pvSyms(F.mana)}</div>`
     + `<div class="t ty" style="${box(0.115, top - 0.0015, 0.9, top + 0.0655)}">${pvEsc(F.type)}</div>`
-    + (tl ? '' : `<div class="rt" id="pvrt" style="${box(0.103, top + 0.0597 + 0.006, 0.897, 0.9015)}">${F.pt ? '<i class="pvs1"></i><i class="pvs2"></i>' : ''}${paras.map(p => `<p>${pvSyms(p)}</p>`).join('')}</div>`)
+    + (tl ? '' : `<div class="rt" id="pvrt" style="${box(0.103, top + 0.0597 + 0.006, 0.897, 0.9015)}">${F.pt ? '<i class="pvs1"></i><i class="pvs2"></i>' : ''}${paras.map(pvPara).join('')}</div>`)
     + (F.pt ? `<div class="t pt" style="${box(...ptBox)}">${pvEsc(F.pt)}</div>` : '')
-    + `<div class="t ar" style="${box(0.112, 0.905, 0.7, 0.927)}">${pvEsc((D().picks[e.slug] || {}).artist || '')}</div>`   /* the artist line, lower left */
+    + `<div class="t ar" style="${box(0.132, 0.905, 0.7, 0.927)}">${pvEsc((D().picks[e.slug] || {}).artist || '')}</div>`   /* the artist line, lower left */
     + (other ? `<div class="t ty" style="${box(0.10, 0.862, 0.45, 0.9007)};font-size:2.9cqw">${pvEsc(other.name)}</div>` : '');
 }
 function pvFit() {   // shrink the rules text until it fits its box; false while the preview has no size yet
   const rt = $('pvrt'); if (!rt) return true;
   if (!rt.clientHeight) return false;
-  let size = 5.2;   // cqw: Proxyshop's size for a short text (Godo's render)
-  rt.style.fontSize = size + 'cqw';
-  while (rt.scrollHeight > rt.clientHeight + 1 && size > 1.6) { size *= 0.95; rt.style.fontSize = size + 'cqw'; }
+  let size = 5.1;   // cqw: the size of the rules text on the Awakening renders
+  rt.style.fontSize = size + 'cqw'; rt.style.paddingTop = '';
+  while (rt.scrollHeight > rt.clientHeight + 1 && size > 1.6) { size *= 0.98; rt.style.fontSize = size + 'cqw'; }
+  const ps = rt.querySelectorAll('p'), last = ps[ps.length - 1];   // a short text sits in the middle of its box
+  if (last) { const free = rt.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, over = ps[0].getBoundingClientRect().top - rt.getBoundingClientRect().top; if (free > over) rt.style.paddingTop = (free + over) / 2 + 'px'; }
   return true;
 }
 // The card's real fonts on the phone too. The public page cannot carry them (their licences), so they sit in the
