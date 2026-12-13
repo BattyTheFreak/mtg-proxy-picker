@@ -235,6 +235,7 @@ z-index:60;box-shadow:0 0 0 100vmax #07060ce6;cursor:zoom-out}
 #fprev svg{position:absolute;inset:0;width:100%;height:100%}
 #fprev .t{position:absolute;color:#fff;display:flex;align-items:center;white-space:nowrap;text-shadow:0 0 .3cqw #000}
 #fprev .nm{font:600 5.4cqw/1 var(--pvn)}#fprev .ty{font:600 4.2cqw/1 var(--pvn)}#fprev .pt{font:600 4.6cqw/1 var(--pvn);justify-content:center}
+#fprev .ar{font:600 2.35cqw/1 var(--pvn);font-variant:small-caps;letter-spacing:.04em}
 #fprev .mc{justify-content:flex-end;gap:.25cqw}#fprev .mc img{height:4.2cqw}
 #fprev .rt{position:absolute;color:#fff;font-family:var(--pvr);line-height:1.08;padding:.9cqw 1.4cqw;box-sizing:border-box;overflow:hidden;text-shadow:0 0 .3cqw #000}
 #fprev .rt p{margin:0 0 .35em}#fprev .rt .pvs1{float:right;width:0;height:calc(100% - 4.8cqw)}#fprev .rt .pvs2{float:right;clear:right;width:19%;height:4.8cqw}   /* keeps text off the P/T box */#fprev .rt img{height:.82em;vertical-align:-.08em;margin:0 .03em}
@@ -1084,9 +1085,9 @@ async function loadLib() {
   let r; try { r = await libGet('library.json'); } catch { return; }   // offline: keep the copy this device has
   if (!r) { libState = 'denied'; if (cur) renderGallery(); return; }
   const j = await r.json().catch(() => null); if (!j || !Array.isArray(j.arts)) return;
-  libState = 'ok'; setLib(j); takeFinished();
+  libState = 'ok'; setLib(j); takeFinished(); pvFonts();
   const keep = new Set(j.arts.flatMap(a => [`t/${a.id}:${a.sha}`, `v/${a.id}:${a.sha}`]));   // drop copies of bytes the library replaced
-  idbDo('readwrite', s => { s.put(j, 'index'); const q = s.openKeyCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; if (c.key !== 'index' && !keep.has(c.key)) s.delete(c.key); c.continue(); }; }, 'lib').catch(() => {});
+  idbDo('readwrite', s => { s.put(j, 'index'); const q = s.openKeyCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; if (c.key !== 'index' && !String(c.key).startsWith('font/') && !keep.has(c.key)) s.delete(c.key); c.continue(); }; }, 'lib').catch(() => {});
 }
 const libUrls = new Map();   // 't/<id>:<sha>' -> promise of an object URL: this device's copy, else the repository's
 function libUrl(a, kind) {   // kind: t (thumbnail) or v (view copy, 1060 px wide)
@@ -1647,7 +1648,7 @@ function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidde
 // reflows around the P/T box); compare with a Proxyshop render if a card looks off.
 const pvCards = new Map();   // 'set/num' -> Scryfall card, or 'wait' while it loads
 let pvKey = '';               // what the preview's frame was last built for: rebuilt only when this changes
-const PV_COL = { W: '#e9dfb8', U: '#2a7fd0', B: '#5a5160', R: '#d0432f', G: '#1f8a4c', gold: '#c9a83e', grey: '#9a9ea6' };
+const PV_COL = { W: '#f3efe2', U: '#2a7fd0', B: '#3a3640', R: '#d0432f', G: '#1f8a4c', gold: '#c9a83e', grey: '#9a9ea6' };
 const pvEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pvSyms = t => pvEsc(t).replace(/\{([^}]+)\}/g, (m, s) => `<img alt="${s}" src="https://svgs.scryfall.io/card-symbols/${encodeURIComponent(s.replace(/\//g, ''))}.svg">`);
 function pvFace(e, c) {   // the face this entry prints: a card with a picture per face prints each face as its own card
@@ -1660,19 +1661,19 @@ function pvFrame(e, c, tl, dfc) {
   const top = cardTextTop(D(), e), F = pvFace(e, c), X = v => v * 3264, Y = v => v * 4440;
   const cols = F.colors.length > 2 ? [PV_COL.gold] : F.colors.length ? F.colors.map(k => PV_COL[k]) : [PV_COL.grey];
   const ptFill = F.colors.length > 1 ? PV_COL.gold : cols[0];
-  const bar = (x0, y0, x1, y1, r) => `<rect x="${X(x0)}" y="${Y(y0)}" width="${X(x1 - x0)}" height="${Y(y1 - y0)}" rx="${r}" fill="#000" fill-opacity=".55" stroke="url(#pvg)" stroke-width="20"/>`;
+  const bar = (x0, y0, x1, y1, r) => `<rect x="${X(x0)}" y="${Y(y0)}" width="${X(x1 - x0)}" height="${Y(y1 - y0)}" rx="${r}" fill="#000" fill-opacity=".7" stroke="url(#pvg)" stroke-width="26"/>`;
   const poly = (pts, fill) => `<path d="M${pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="${fill}" stroke="#000" stroke-width="8"/>`;
   // text boxes: positions in % of the cut card (it starts 150 canvas px in on every side)
   const box = (x0, y0, x1, y1) => `left:${(X(x0) - 150) / 29.64}%;top:${(Y(y0) - 150) / 41.4}%;width:${X(x1 - x0) / 29.64}%;height:${Y(y1 - y0) / 41.4}%`;
   const s = [`<defs><linearGradient id="pvg" gradientUnits="userSpaceOnUse" x1="300" x2="2964">${cols.map((k, i) => `<stop offset="${cols.length > 1 ? i / (cols.length - 1) : 0}" stop-color="${k}"/>`).join('')}</linearGradient></defs>`];
   if (/Legendary/.test(F.type)) {   // the crown, the same outline as frameSVG's
     const half = [[0.073, 0.146], [0.073, 0.060], [0.08, 0.0565], [0.095, 0.058], [0.14, 0.069], [0.19, 0.072], [0.21, 0.055], [0.25, 0.066], [0.30, 0.0715], [0.38, 0.070], [0.42, 0.058], [0.45, 0.0525]];
-    s.push(poly([...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])], 'url(#pvg)'));
+    s.push(`<path d="M${[...half, ...half.slice().reverse().map(([x, y]) => [1 - x, y])].map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z" fill="none" stroke="url(#pvg)" stroke-width="26" stroke-linejoin="round"/>`);   /* an outline, as on the render: the art shows through */
   }
   s.push(bar(0.0898, 0.0705, 0.9102, 0.138, 48));
   if (dfc) s.push(poly([[0.0675, 0.104], [0.085, 0.080], [0.11, 0.0705], [0.15, 0.0705], [0.15, 0.138], [0.11, 0.138], [0.085, 0.128]], 'url(#pvg)'));
   s.push(bar(0.0905, top - 0.0015, 0.9095, top + 0.0655, 48));
-  if (!tl) s.push(`<rect x="${X(0.103)}" y="${Y(top + 0.0597)}" width="${X(0.794)}" height="${Y(0.9015 - top - 0.0597)}" rx="10" fill="#000" fill-opacity=".55" stroke="url(#pvg)" stroke-width="10"/>`);
+  if (!tl) s.push(`<rect x="${X(0.103)}" y="${Y(top + 0.0597)}" width="${X(0.794)}" height="${Y(0.9015 - top - 0.0597)}" rx="10" fill="#000" fill-opacity="${setOf(D()).mode === 'framed' ? 0.7 : 0.55}" stroke="url(#pvg)" stroke-width="12"/>`);   /* proxyshop_headless.py: 55%, a framed deck keeps 70% */
   const ptBox = tl ? [0.759, 0.838, 0.910, 0.894] : [0.753, 0.8635, 0.905, 0.917], oc = (x0, y0, x1, y1) => { const c = (x1 - x0) * 0.09; return [[x0 + c, y0], [x1 - c, y0], [x1, y0 + (y1 - y0) * 0.3], [x1, y1 - (y1 - y0) * 0.3], [x1 - c, y1], [x0 + c, y1], [x0, y1 - (y1 - y0) * 0.3], [x0, y0 + (y1 - y0) * 0.3]]; };
   if (F.pt) s.push(poly(oc(...ptBox), ptFill));
   const other = dfc && D().entries.find(x => x !== e && x.front === e.front);
@@ -1684,6 +1685,7 @@ function pvFrame(e, c, tl, dfc) {
     + `<div class="t ty" style="${box(0.115, top - 0.0015, 0.9, top + 0.0655)}">${pvEsc(F.type)}</div>`
     + (tl ? '' : `<div class="rt" id="pvrt" style="${box(0.103, top + 0.0597 + 0.006, 0.897, 0.9015)}">${F.pt ? '<i class="pvs1"></i><i class="pvs2"></i>' : ''}${paras.map(p => `<p>${pvSyms(p)}</p>`).join('')}</div>`)
     + (F.pt ? `<div class="t pt" style="${box(...ptBox)}">${pvEsc(F.pt)}</div>` : '')
+    + `<div class="t ar" style="${box(0.112, 0.905, 0.7, 0.927)}">${pvEsc((D().picks[e.slug] || {}).artist || '')}</div>`   /* the artist line, lower left */
     + (other ? `<div class="t ty" style="${box(0.10, 0.862, 0.45, 0.9007)};font-size:2.9cqw">${pvEsc(other.name)}</div>` : '');
 }
 function pvFit() {   // shrink the rules text until it fits its box; false while the preview has no size yet
@@ -1693,6 +1695,21 @@ function pvFit() {   // shrink the rules text until it fits its box; false while
   rt.style.fontSize = size + 'cqw';
   while (rt.scrollHeight > rt.clientHeight + 1 && size > 1.6) { size *= 0.95; rt.style.fontSize = size + 'cqw'; }
   return true;
+}
+// The card's real fonts on the phone too. The public page cannot carry them (their licences), so they sit in the
+// operator's private library repository beside the art and are kept on the device after the first load.
+let pvFontsDone = false;
+async function pvFonts() {
+  if (pvFontsDone || LOCAL || !sync.token) return;
+  pvFontsDone = true;
+  try {
+    for (const [fam, file, desc] of [['PxBel', 'BelerenProxy-Bold.ttf', {}], ['PxPlan', 'PlantinMTProRg.TTF', {}], ['PxPlan', 'PlantinMTProRgIt.TTF', { style: 'italic' }]]) {
+      let b = await idbDo('readonly', s => s.get('font/' + file), 'lib').catch(() => null);
+      if (!b) { const r = await libGet('fonts/' + file); if (!r) throw new Error('no font'); b = await r.blob(); idbDo('readwrite', s => s.put(b, 'font/' + file), 'lib').catch(() => {}); }
+      document.fonts.add(await new FontFace(fam, await b.arrayBuffer(), desc).load());
+    }
+    pvKey = ''; if (fr) frDraw();
+  } catch { pvFontsDone = false; }   /* Crimson Pro stands in; the next library load tries again */
 }
 function pvDraw() {
   const pv = $('fprev'), e = fr.e, p = fr.p, d = D();
