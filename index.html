@@ -356,7 +356,7 @@ dialog.form textarea{height:38vh}
       <label class="tl" title="This card gets the deck's theme. Unticked, it stays neutral"><input type="checkbox" id="sthemed"> Themed</label>
       <label class="tl" title="Leave this card out: no pick needed, nothing on the PC, not printed"><input type="checkbox" id="sskip"> Skip this card</label>
       <label class="nlab" for="snote">Notes</label>
-      <textarea id="snote" rows="3" placeholder="Notes on this card"></textarea>
+      <textarea id="snote" rows="3" placeholder="Notes to Claude, for this deck only"></textarea>
     </details>
     <div class="fctl sbar"><button id="sdone">Done</button><button class="go" id="fnext">Lock and next card</button></div>
   </section>
@@ -1168,18 +1168,17 @@ const planText = u => u.model ? `${u.f.toFixed(2)}x ${u.model} to ${u.dpi} DPI${
 // The note without its "skip proxyshop" line: that is an order to the PC's pipeline (split_note in proxy.py).
 const gptNote = (d, e) => ((d.notes || {})[e.slug] || '').replace(/^[ \t]*skip (?:the )?proxy ?shop(?: frame)?[ \t.!]*$\n?/gim, '').trim();
 // The ChatGPT message for a recompose card, built as gpt_batch.py builds it (recompose_card): the theme's prompt,
-// the sound-effect or no-lettering block, the card, where the frame will sit, the operator's note. Claude's own
-// per-card notes (card-notes.json) are added on the PC only.
+// the sound-effect or no-lettering block, the card, where the frame will sit. The operator's note is for Claude and
+// never goes in; Claude's own per-card notes (card-notes.json) are added on the PC only.
 function gptMessage(d, e) {
   const T = promptOf(d, e); if (!T) return null;
-  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e), note = gptNote(d, e);
+  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e);
   return [T.prompt.trim(), (sfxOf(d, e) ? T.sfx : T.none).trim(),
     `ABOUT THIS CARD (what the art depicts, to understand the subject)\n- Card: ${e.name}\n- Type: ${e.type}`,
     'COMPOSITION (heights from the top of the 5:7 result)\n'
       + `- ${pct(0.0705)} to ${pct(TITLE_BOTTOM)}: the card's title bar, solid. Nothing important here.\n`
       + `- ${pct(TITLE_BOTTOM)} to ${pct(top)}: open, the part of the card people look at. The subject's head and the focal action go here.\n`
-      + `- ${pct(top)} to ${pct(0.9015)}: the ${(d.textless || {})[e.slug] ? 'type line' : 'text box'}, see-through. Body, ground or background may run behind it.`,
-    note ? `CUSTOM INSTRUCTIONS FOR THIS CARD\n${note}` : ''].filter(Boolean).join('\n\n') + '\n\nSend this prompt to the image tool exactly as written.';
+      + `- ${pct(top)} to ${pct(0.9015)}: the ${(d.textless || {})[e.slug] ? 'type line' : 'text box'}, see-through. Body, ground or background may run behind it.`].filter(Boolean).join('\n\n') + '\n\nSend this prompt to the image tool exactly as written.';
 }
 // ---------- status board: how far each card is on the PC, from the status file scripts/proxy_status.py writes ----------
 const STAGES = [['open', 'To pick'], ['picked', 'Picked'], ['generated', 'Generated'], ['approved', 'Approved'], ['upscaled', 'Upscaled'], ['framed', 'Framed'], ['pdf', 'In the PDF']];
