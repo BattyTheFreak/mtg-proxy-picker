@@ -1528,7 +1528,7 @@ function frDraw() {
   if (fr.rec) {
     const T = promptOf(d, fr.e), u = planOf(d, fr.e), th = themeOf(d, fr.e);
     facts([art, ['ChatGPT redraws the whole art', 'gpt'], [th ? `Theme: ${setOf(d).theme}` : 'Neutral, no theme'], th && !T ? ['Theme prompt: on the PC only'] : null,
-      fr.r !== 'std' ? ['Tall or wide: PC batch only', 'gpt', 'ChatGPT returns a 5:7 image; the PC batch cuts this shape out of it. Copy message on the phone makes a 5:7 card.'] : null,
+      fr.r !== 'std' ? ['Tall or wide: PC batch only', 'gpt', 'The PC batch asks ChatGPT for this shape. Copy message on the phone makes a 5:7 card.'] : null,
       [`Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}`], [`Then ${planText(u)}`, u.short ? 'bad' : 'up']]);
     return;
   }
