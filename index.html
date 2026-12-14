@@ -37,7 +37,7 @@ h1{font:800 clamp(20px,4vw,30px)/1.05 Rubik,sans-serif;margin:0}
 main{max-width:1240px;margin:0 auto;padding:10px max(3vw,16px) 90px}
 .note{color:var(--mute);font-size:14px;margin:8px 0}
 .warn{color:var(--red);font-size:14px;margin:8px 0}
-.makers{margin:8px 0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;font-size:14px}.makers summary{font-weight:700;cursor:pointer}.maker{margin-top:8px}.maker p{margin:2px 0 0;color:var(--mute)}
+.makers{max-width:1240px;margin:8px max(3vw,16px) 0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;font-size:14px}.makers summary{font-weight:700;cursor:pointer}.maker{margin-top:8px}.maker p{margin:2px 0 0;color:var(--mute)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .tools button{font-size:14px;min-height:40px}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--W),var(--U),var(--B),var(--R),var(--G))}
@@ -303,6 +303,8 @@ dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:cen
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
+  <!-- A token's makers: above the stage, so in view with a pick, without one and in Review. -->
+  <details class="makers" id="smakers" hidden></details>
   <!-- The workspace of a card with art, top to bottom: stage with the preview and the printed card beside it, facts,
        the box's controls and the Review note, the art strip (#sbody), the gallery, the card's note and settings, the
        bar that stays in view. In Review (.sheet.rv) only the stage, its controls, the note and the bar show. -->
@@ -442,6 +444,7 @@ const FLAGS = ['textless', 'hold', 'skip'];   // per-card ticks in the sheet; ea
 // work file carried: { k, rev }) and theme. All that is not BUILT travels with the deck through a rebuild and through
 // sync, so this page never drops a record a newer page added. Kept in the data and unread since the one route: frame
 // (frames on source art), cmode, sfx, themed, status, done, set.mode, set.theme.
+const DATA_V = 9;   // what buildDeck stores; raise it when an entry gains a field, and every deck rebuilds itself at the next load
 const BUILT = ['v', 'list', 'built', 'at', 'entries', 'notFound', 'basics'];
 const setOf = d => ({ dpi: 600, ...(d.set || {}) });
 // The upscale plan, the same maths as scripts/upscale.py: toward the card's height at the deck's DPI, never past 4x.
@@ -593,7 +596,8 @@ async function buildDeck(name, text, keepPicks) {
     const key = `${t.name}|${t.type_line}|${pt}|${(t.colors || []).join('')}|${t.oracle_text || ''}`;
     const makers = partIds.get(t.id);
     if (tokKeys.has(key)) { makers.forEach(x => tokKeys.get(key).made_by.add(x)); continue; }
-    if (roots.some(r => r.card.oracle_id && r.card.oracle_id === t.oracle_id)) continue;
+    const listed = roots.find(r => r.card.oracle_id && r.card.oracle_id === t.oracle_id);
+    if (listed) { if (listed.kind === 'token') listed.made_by = [...new Set([...(listed.made_by || []), ...makers])].sort(); continue; }   // a token typed in the list has makers too
     tokKeys.set(key, { card: t, made_by: new Set(makers), pt });
   }
   // Same name and P/T but different tokens: the one with keywords gets them in its name, so neither slug collides.
@@ -675,7 +679,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 8, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: DATA_V, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -821,7 +825,7 @@ function upgradePicks() {
 }
 function deckNote(d) {
   const bad = d.notFound && d.notFound.length;
-  msg([d.v >= 8 ? '' : 'Press Refresh all in the menu once: this deck needs new Scryfall data.',
+  msg([d.v >= DATA_V || refreshing ? '' : 'Press Refresh all in the menu once: this deck needs new Scryfall data.',
     bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
     ].filter(Boolean).join(' '), bad);
 }
@@ -892,11 +896,25 @@ function openSheet(e) {
   // Android's back gesture closes the sheet instead of leaving the page.
   if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
+  $('smakers').open = e.made_by.length <= 2; showMakers(e);
   renderSheet(); $('sheet').scrollTop = 0;
 }
 function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.skip || {})[cur.slug]); }
 let sheetTimer = null;
 const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
+// What in the deck makes this token: the names always in view, each card's rules line behind a tap when there are many.
+function showMakers(e) {
+  const box = $('smakers'), how = e.how || e.made_by.map(name => ({ name, qty: 1 }));
+  box.hidden = e.kind !== 'token'; box.replaceChildren();
+  if (box.hidden) return;
+  const nm = m => m.qty > 1 ? `${m.qty}x ${m.name}` : m.name;
+  box.append(el('summary', '', how.length ? `Made by ${plural(how.length, 'card')} in this deck: ${how.map(nm).join(' · ')}` : 'Scryfall lists no card in this deck that makes it'));
+  for (const m of how) {
+    const row = el('div', 'maker'); row.append(el('b', '', nm(m)));
+    for (const l of !m.lines ? ["The rules line comes when the deck's refresh is done."] : m.lines.length ? m.lines : ['(no rules line found)']) row.append(el('p', '', l));
+    box.append(row);
+  }
+}
 function renderSheet(keepScroll) {
   const e = cur, d = D(), body = $('sbody'), tabs = $('tabs'), y = $('sheet').scrollTop;
   // The search box: every word must be in the art's set, number, artist or mtgpics path. A land has 600 arts.
@@ -906,18 +924,8 @@ function renderSheet(keepScroll) {
   const own = all.filter(isOwn), opts = [...own, ...all.filter(o => !isOwn(o)).slice(0, shown)];
   view = opts.map(o => o).sort((a, b) => isOwn(b) - isOwn(a) || tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
   body.replaceChildren(); tabs.replaceChildren();
-  const sub = [e.type, e.made_by.length && !e.how ? `made by ${e.made_by.join(', ')}` : '', words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
+  const sub = [e.type, words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
-  if (e.how && e.how.length) {   // what in the deck makes this token, and how
-    const box = el('details', 'makers'); box.open = true;
-    box.append(el('summary', '', `Made by ${plural(e.how.length, 'card')} in this deck`));
-    for (const m of e.how) {
-      const row = el('div', 'maker'); row.append(el('b', '', m.qty > 1 ? `${m.qty}x ${m.name}` : m.name));
-      for (const l of m.lines.length ? m.lines : ['(no rules line found)']) row.append(el('p', '', l));
-      box.append(row);
-    }
-    body.append(box);
-  }
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
   const strip = el('div', 'strip'); body.append(strip);
   if (own.length) {   // never hidden, whatever its size or a failed load
@@ -1953,7 +1961,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 8 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => !(d.v >= DATA_V) || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
@@ -1969,6 +1977,8 @@ async function refreshAll() {
   } finally {
     refreshing = false;
     if (deck && store.decks[deck]) openDeck(deck); else renderChips();
+    const e = cur && D() && D().entries.find(x => x.slug === cur.slug);
+    if (e) { cur = e; showMakers(e); renderSheet(true); }   // a card open during the rebuild gets its new data
   }
   msg([did.length ? `Refreshed ${did.join(', ')}.` : '', good ? `${good} deck${good === 1 ? ' was' : 's were'} already up to date.` : '',
     failed.length ? `Stopped on ${failed.join(', ')}: press Refresh all again.` : '', sync.token ? '' : 'Sync is off on this device.'].filter(Boolean).join(' '), failed.length > 0);
@@ -1997,7 +2007,9 @@ if (first) openDeck(first); else { renderChips(); renderWall(); }
 $('syncCancel').onclick = () => $('syncDlg').close();
 $('syncSave').onclick = ev => { ev.preventDefault(); const t = $('syncTok').value.trim(); if (!t) return; sync = { token: t }; saveSync(); $('syncDlg').close(); syncNow(); loadLib(); };
 $('syncOff').onclick = () => { sync = {}; saveSync(); $('syncDlg').close(); renderChips(); msg('Sync is off on this device. Its decks stay here.'); };
-syncNow(); loadLib();
+loadLib();
+// The page has newer fields than a deck on this device: it rebuilds without a button to remember.
+syncNow().then(() => { if (Object.values(store.decks).some(d => !(d.v >= DATA_V))) refreshAll(); });
 }
 </script>
 </body>
