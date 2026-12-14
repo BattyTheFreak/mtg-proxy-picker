@@ -37,6 +37,7 @@ h1{font:800 clamp(20px,4vw,30px)/1.05 Rubik,sans-serif;margin:0}
 main{max-width:1240px;margin:0 auto;padding:10px max(3vw,16px) 90px}
 .note{color:var(--mute);font-size:14px;margin:8px 0}
 .warn{color:var(--red);font-size:14px;margin:8px 0}
+.qty{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}.qty span{font-size:13px;color:var(--mute)}.qty button{width:40px;min-height:44px;padding:0;font-size:20px}.qty input{width:38px;min-height:44px;text-align:center;font-size:16px;padding:0;appearance:textfield;-moz-appearance:textfield}.qty input::-webkit-inner-spin-button{appearance:none;margin:0}
 .makers{max-width:1240px;margin:8px max(3vw,16px) 0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;font-size:14px}.makers summary{font-weight:700;cursor:pointer}.maker{margin-top:8px}.maker p{margin:2px 0 0;color:var(--mute)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .tools button{font-size:14px;min-height:40px}
@@ -90,6 +91,7 @@ dialog.menu .chips{flex-wrap:wrap}
 .tl input{width:22px;height:22px;margin:0;accent-color:var(--G)}
 .tl:has(input:checked){border-color:var(--G)}
 .shead h3{font:800 clamp(20px,4.5vw,30px)/1.1 Rubik,sans-serif;margin:0;flex:1}
+@media(max-width:600px){.shead h3{font-size:17px}}   /* a back face's title is long and the print count sits beside it */
 .stripe{height:8px;border-radius:4px;margin:8px auto 0;max-width:1240px}
 .tabs{display:flex;gap:8px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none}
 .tab{flex:none;display:flex;gap:8px;align-items:center;border-radius:99px;font-size:14px;min-height:38px}
@@ -247,7 +249,7 @@ dialog.form textarea{height:38vh}
 dialog.form input[type=checkbox]{width:22px;height:22px;flex:none;padding:0}
 .plist{max-height:44vh;overflow:auto;margin:8px 0;border-block:2px solid var(--line)}
 dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:center;margin:0;padding:8px 2px;font-weight:500}
-.plist label.off{opacity:.5}.plist input[type=number]{margin-left:auto;width:4.2em;font:inherit;padding:4px 6px;text-align:center}.plist label span{margin-left:auto;opacity:.7;white-space:nowrap}
+.plist label.off{opacity:.5}.plist label span{margin-left:auto;opacity:.7;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.slot,.tile{transition:transform .12s}.slot:active,.tile:active{transform:scale(.96)}}
 @media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>
@@ -299,7 +301,8 @@ dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:cen
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><button id="sclose" aria-label="Back to the deck">←</button><h3 id="stitle"></h3></div>
+    <div class="row1"><button id="sclose" aria-label="Back to the deck">←</button><h3 id="stitle"></h3>
+      <div class="qty" role="group" aria-label="How many to print"><span>Print</span><button id="qless" aria-label="Print one fewer">−</button><input id="qnum" type="number" min="1" max="99" inputmode="numeric" aria-label="How many to print" title="How many of this card go in the print PDF"><button id="qmore" aria-label="Print one more">+</button></div></div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
@@ -876,7 +879,7 @@ function slot(e) {
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && (a || p.url || p.lib)) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; if (a) libSrc(i, a, 't'); else picSrc(i, p, 't'); b.append(i); }   // a card in Review shows its candidate
   const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if ((p || step === 'skip') && !on) badge.innerHTML = ICON[step];
-  b.append(badge, el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
+  b.append(badge, el('span', 'plate', copiesOf(d, e) > 1 ? `${copiesOf(d, e)}x ${e.name}` : e.name));
   b.onclick = () => {
     if (!selecting) { openSheet(e); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
@@ -923,7 +926,7 @@ function renderSheet(keepScroll) {
   $('sfindBox').hidden = e.opts.length <= 12;
   const own = all.filter(isOwn), opts = [...own, ...all.filter(o => !isOwn(o)).slice(0, shown)];
   view = opts.map(o => o).sort((a, b) => isOwn(b) - isOwn(a) || tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
-  body.replaceChildren(); tabs.replaceChildren();
+  body.replaceChildren(); tabs.replaceChildren(); if (document.activeElement !== $('qnum')) showCopies();
   const sub = [e.type, words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
@@ -966,7 +969,7 @@ function tile(o, n, t, pick) {
 }
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }   // popstate hides it
 window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('cardz').open) $('cardz').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
-function hideSheet() { closeFrame(); $('sheet').classList.remove('open', 'haspick', 'rv'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); settle(); }
+function hideSheet() { $('qnum').blur(); closeFrame(); $('sheet').classList.remove('open', 'haspick', 'rv'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); settle(); }
 
 function zoom(n) { zarts = null; zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
@@ -1788,6 +1791,12 @@ function pdfFiles(cards, limit) {
 const copiesOf = (d, e) => { const n = (d.copies || {})[e.slug]; return n > 0 ? n : e.qty || 1; };
 // A card prints when it holds final art whose render the PC has filed: plain, or Textless where the card is ticked so.
 function printArt(d, e) { const p = d.picks[e.slug], a = p && p.lib && libArt(p.lib), v = (d.textless || {})[e.slug] ? 'tl' : ''; return a && printKey(a, v) ? { a, v } : null; }
+function setCopies(n) {   // the sheet's print count; the decklist's own number needs no record
+  const d = D(); n = Math.min(99, Math.max(1, Math.round(Number(n)) || 1));
+  d.copies = d.copies || {}; if (n === (cur.qty || 1)) delete d.copies[cur.slug]; else d.copies[cur.slug] = n;
+  persist(); showCopies();
+}
+function showCopies() { const n = copiesOf(D(), cur); $('qnum').value = n; $('qless').disabled = n <= 1; $('qmore').disabled = n >= 99; }
 function pdfCount() { const d = D(), n = [...$('pdfList').querySelectorAll('input[type=checkbox]:checked')].reduce((t, c) => { const e = d.entries.find(x => x.slug === c.value); return t + (e ? copiesOf(d, e) : 1); }, 0); $('pdfGo').textContent = n ? `Build the PDF: ${plural(n, 'card')}, ${plural(Math.ceil(n / 8), 'sheet')}` : 'Build the PDF'; $('pdfGo').disabled = !n; }
 function openPdf() {
   const d = D(), list = $('pdfList'); list.textContent = '';
@@ -1796,14 +1805,11 @@ function openPdf() {
   for (const e of rows) {
     const ok = printArt(d, e), l = el('label', ok ? '' : 'off'), c = el('input'); c.type = 'checkbox'; c.value = e.slug; c.checked = Boolean(ok); c.disabled = !ok; c.onchange = pdfCount;
     l.append(c, e.name);
-    if (ok) {   // how many print: a token the deck makes many of wants more than one
-      const q = el('input'); q.type = 'number'; q.min = 1; q.max = 99; q.inputMode = 'numeric'; q.value = copiesOf(d, e); q.title = `How many ${e.name} to print`; q.setAttribute('aria-label', q.title);
-      q.onchange = () => { const n = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)); q.value = n; d.copies = d.copies || {}; if (n === (e.qty || 1)) delete d.copies[e.slug]; else d.copies[e.slug] = n; persist(); pdfCount(); };
-      l.append(q);
-    } else l.append(el('span', '', 'not ready'));
+    if (ok) l.append(el('span', '', `${copiesOf(d, e)}x`));   // set on the card itself, beside what makes it (the operator, 2026-12-14)
+    else l.append(el('span', '', 'not ready'));
     list.append(l); ready += ok ? 1 : 0;
   }
-  $('pdfNote').textContent = `${ready} of ${plural(rows.length, 'card')} in ${deck} ${ready === 1 ? 'has' : 'have'} a finished card from the PC. Letter, landscape, 8 cards a sheet, each with its own 1/16 inch of bleed. Print at 100%, with no scaling.`;
+  $('pdfNote').textContent = `${ready} of ${plural(rows.length, 'card')} in ${deck} ${ready === 1 ? 'has' : 'have'} a finished card from the PC. Letter, landscape, 8 cards a sheet, each with its own 1/16 inch of bleed. To change how many of a card print, open the card. Print at 100%, with no scaling.`;
   pdfCount(); $('pdfDlg').showModal();
 }
 async function doPdf() {
@@ -1909,6 +1915,8 @@ function ask(text) { return new Promise(res => { $('askText').textContent = text
 
 // ---------- events ----------
 $('sclose').onclick = closeSheet;
+$('qless').onclick = () => setCopies(copiesOf(D(), cur) - 1); $('qmore').onclick = () => setCopies(copiesOf(D(), cur) + 1);
+$('qnum').onchange = () => { if (cur) setCopies($('qnum').value); }; $('qnum').onfocus = () => $('qnum').select();
 $('sfind').oninput = () => { shown = PAGE; rerender(); };
 $('sdone').onclick = closeSheet;
 let noteTimer = null;   // the note is kept at once; the save to storage and sync waits half a second after the last key
