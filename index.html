@@ -243,6 +243,10 @@ dialog.form::backdrop{background:#07060ccc}
 dialog.form label{display:block;margin:10px 0 4px;font-weight:600}
 dialog.form input,dialog.form textarea{width:100%;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
 dialog.form textarea{height:38vh}
+dialog.form input[type=checkbox]{width:22px;height:22px;flex:none;padding:0}
+.plist{max-height:44vh;overflow:auto;margin:8px 0;border-block:2px solid var(--line)}
+dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:center;margin:0;padding:8px 2px;font-weight:500}
+.plist label.off{opacity:.5}.plist label span{margin-left:auto;opacity:.7;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.slot,.tile{transition:transform .12s}.slot:active,.tile:active{transform:scale(.96)}}
 @media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>
@@ -277,6 +281,7 @@ dialog.form textarea{height:38vh}
   </div>
   <div class="tools" id="tools" hidden>
     <button id="work" title="One file for Claude: the new picks and the Review decisions">Work file for Claude</button>
+    <button id="pdfBtn" title="The print file, built here from the finished cards you tick">Print PDF</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
     <button id="useGlobal" title="Every card in this deck that has a Global art takes it, over the card's own pick">Use Global art</button>
@@ -369,6 +374,15 @@ dialog.form textarea{height:38vh}
     <label for="syncTok">GitHub token</label><input id="syncTok" type="password" autocomplete="off">
     <div class="acts"><button type="button" id="syncOff">Turn sync off</button><button type="button" id="syncCancel">Cancel</button><button class="go" id="syncSave">Save and sync</button></div>
   </form>
+</dialog>
+
+<dialog class="form" id="pdfDlg" aria-labelledby="pdfTitle">
+  <strong id="pdfTitle" style="font:800 20px Rubik,sans-serif">Print PDF</strong>
+  <p class="note" id="pdfNote"></p>
+  <div class="acts"><button type="button" id="pdfAll">Tick all</button><button type="button" id="pdfNone">Tick none</button></div>
+  <div class="plist" id="pdfList"></div>
+  <label class="pone"><input type="checkbox" id="pdfSplit"> A file for each sheet of 8 (a phone uploads 30 MB at most)</label>
+  <div class="acts"><button type="button" id="pdfCancel">Close</button><button class="go" id="pdfGo">Build the PDF</button></div>
 </dialog>
 
 <dialog class="form" id="ask">
@@ -1011,7 +1025,7 @@ async function loadLib() {
   if (!r) { libState = 'denied'; if (cur) renderGallery(); return; }
   const j = await r.json().catch(() => null); if (!j || !Array.isArray(j.arts)) return;
   libState = 'ok'; setLib(j); settle(); pvFonts();
-  const keep = new Set(j.arts.flatMap(a => [`t/${a.id}:${a.sha}`, `v/${a.id}:${a.sha}`]));   // drop copies of bytes the library replaced
+  const keep = new Set(j.arts.flatMap(a => [`t/${a.id}:${a.sha}`, `v/${a.id}:${a.sha}`, printKey(a, ''), printKey(a, 'tl')]));   // drop copies of bytes the library replaced
   idbDo('readwrite', s => { s.put(j, 'index'); const q = s.openKeyCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; if (c.key !== 'index' && !String(c.key).startsWith('font/') && !keep.has(c.key)) s.delete(c.key); c.continue(); }; }, 'lib').catch(() => {});
 }
 const libUrls = new Map();   // 't/<id>:<sha>' -> promise of an object URL: this device's copy, else the repository's
@@ -1027,6 +1041,15 @@ function libUrl(a, kind) {   // kind: t (thumbnail) or v (view copy, 1060 px wid
 // An img may be asked for another picture before this one lands (the frame stage, the zoom): the last request wins.
 function libSrc(img, a, kind) { const ck = `${kind}/${a.id}:${a.sha}`; img.dataset.want = ck; libUrl(a, kind).then(u => { if (u && img.dataset.want === ck) img.src = u; }); }
 function picSrc(img, p, kind) { delete img.dataset.want; if (!p.lib) { img.src = p.url; return; } const a = libArt(p.lib); if (a) libSrc(img, a, kind); }
+// The print copy of a final art: its Proxyshop render cut to the card plus 1/16 in of bleed, a 600 DPI JPEG
+// (scripts/print_copy.py). v: '' plain, 'tl' Textless. The key is '' while the art has no render of that kind.
+function printKey(a, v) { const r = (a.render || {})[v]; return r && r.print ? `print/${a.id}${v ? '.' + v : ''}:${r.print}` : ''; }
+async function libPrint(a, v) {   // the JPEG as a Blob: this device's copy, else the repository's; null when it cannot be had
+  const ck = printKey(a, v); if (!ck) return null;
+  let b = await idbDo('readonly', s => s.get(ck), 'lib').catch(() => null);
+  if (!b) { const r = await libGet(ck.split(':')[0] + '.jpg').catch(() => null); if (!r) return null; b = await r.blob(); idbDo('readwrite', s => s.put(b, ck), 'lib').catch(() => {}); }
+  return b;
+}
 const dpiOf = a => Math.round(a.h / 3.5);
 const libPick = a => { const s = a.source || {}; return { k: 'lib:' + a.id, lib: a.id, set: s.set || '', num: s.num || '', artist: s.artist || 'unknown', src: 'library', url: '', w: a.w, h: a.h }; };
 
@@ -1543,10 +1566,22 @@ async function pvFonts() {
     pvKey = ''; if (fr) frDraw();
   } catch { pvFontsDone = false; }   /* Crimson Pro stands in; the next library load tries again */
 }
+const pvNoPrint = new Set();   // print copies that did not load: the drawn preview stands in until the page is opened again
 function pvDraw() {
   const pv = $('fprev'), e = fr.e, p = fr.p, d = D();
   pv.hidden = fr.r !== 'std';   // ponytail: tall and wide cards have their own Proxyshop frames; preview only the 5:7 card
   if (pv.hidden) return;
+  // A final art with a render shows the real card: its print copy, placed so the card's own area fills the preview
+  // (the copy is 3150 x 4350 of the render's 3264 x 4440; the preview shows 2964 x 4140). The drawn preview is for
+  // art with no render yet and for a frame the operator has moved.
+  const pa = p.lib && libArt(p.lib), pv_ = (d.textless || {})[e.slug] ? 'tl' : '', pk = pa && pa.stage === 'final' && !frMoved() ? printKey(pa, pv_) : '';
+  if (pk && !pvNoPrint.has(pk)) {
+    if (pvKey !== pk) {
+      pvKey = pk; pv.innerHTML = '<img id="pvart" alt="The printed card" style="left:-3.138%;top:-2.536%;width:106.275%;height:105.072%">';
+      libPrint(pa, pv_).then(b => { if (pvKey !== pk) return; if (b) $('pvart').src = URL.createObjectURL(b); else { pvNoPrint.add(pk); pvKey = ''; if (fr) frDraw(); } });
+    }
+    return;
+  }
   const id = `${p.set}/${p.num}`.toLowerCase(), c = pvCards.get(id);
   if (!c) {
     pvCards.set(id, 'wait');
@@ -1637,6 +1672,96 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   // Review again: the card's finished art opens in Review. Continue with no change leaves the card as it is.
   $('ragain').onclick = () => { const d = D(), p = d.picks[cur.slug]; if (!p || !p.lib) return; (d.rev = d.rev || {})[cur.slug] = { id: p.lib, frame: null, note: '', at: 0, again: true }; persist(); showFrame(); toFrame(); };
   window.addEventListener('resize', () => { if (fr) frFit(); });
+}
+
+// ---------- the print PDF: the file, written here from the print copies' own bytes ----------
+// Letter landscape, 4 x 2 cards a page with no gap, the block in the middle; each card is 2.625 x 3.625 in, the card
+// plus its own 1/16 in of bleed, so a cut that misses by a hair shows that card's art (the operator, 2026-12-11;
+// scripts/print_sheets.py has the same layout). The guides are thin black lines in the page margin only, one at each
+// cut: 12 cuts a sheet. Sizes are PDF points, 72 to the inch. A JPEG goes in as it is: no pixel is decoded or redrawn.
+const PDF = { W: 792, H: 612, cw: 189, ch: 261, cols: 4, rows: 2, cut: 4.5, line: 0.57 };
+function jpegSize(u8) {   // width, height and colour channels from the frame header; null when the bytes are no JPEG
+  if (u8[0] !== 0xFF || u8[1] !== 0xD8) return null;
+  for (let i = 2; i + 9 < u8.length;) {
+    if (u8[i] !== 0xFF) return null;
+    const m = u8[i + 1], n = (u8[i + 2] << 8) | u8[i + 3];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return { h: (u8[i + 5] << 8) | u8[i + 6], w: (u8[i + 7] << 8) | u8[i + 8], n: u8[i + 9] };
+    i += 2 + n;
+  }
+  return null;
+}
+function pdfSlot(i) {   // the lower left corner of card i on its page; the first card is top left
+  const x0 = (PDF.W - PDF.cols * PDF.cw) / 2, y0 = (PDF.H - PDF.rows * PDF.ch) / 2;
+  return { x: x0 + (i % PDF.cols) * PDF.cw, y: PDF.H - y0 - (Math.floor(i / PDF.cols) + 1) * PDF.ch };
+}
+function pdfGuides() {
+  const x0 = (PDF.W - PDF.cols * PDF.cw) / 2, y0 = (PDF.H - PDF.rows * PDF.ch) / 2, s = [`${PDF.line} w 0 G`];
+  for (let c = 0; c < PDF.cols; c++) for (const x of [x0 + c * PDF.cw + PDF.cut, x0 + (c + 1) * PDF.cw - PDF.cut]) s.push(`${x} 0 m ${x} ${y0} l S ${x} ${PDF.H - y0} m ${x} ${PDF.H} l S`);
+  for (let r = 0; r < PDF.rows; r++) for (const y of [y0 + r * PDF.ch + PDF.cut, y0 + (r + 1) * PDF.ch - PDF.cut]) s.push(`0 ${y} m ${x0} ${y} l S ${PDF.W - x0} ${y} m ${PDF.W} ${y} l S`);
+  return s.join('\n');
+}
+// cards: [{ key, u8 }], one entry for each printed card in print order; the same key is the same picture, stored once.
+function buildPdf(cards) {
+  const per = PDF.cols * PDF.rows, pages = Math.ceil(cards.length / per), keys = [...new Set(cards.map(c => c.key))];
+  const parts = [], offs = []; let at = 0;
+  const put = x => { const b = typeof x === 'string' ? Uint8Array.from(x, ch => ch.charCodeAt(0)) : x; parts.push(b); at += b.length; };
+  const obj = (n, head, stream) => { offs[n] = at; put(`${n} 0 obj\n${head}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+  const imgNo = k => 3 + keys.indexOf(k), pageNo = p => 3 + keys.length + 2 * p;
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, p) => pageNo(p) + ' 0 R').join(' ')}] >>`);
+  for (const k of keys) {
+    const u8 = cards.find(c => c.key === k).u8, z = jpegSize(u8);
+    if (!z) throw new Error('a print copy is not a JPEG');
+    obj(imgNo(k), `<< /Type /XObject /Subtype /Image /Width ${z.w} /Height ${z.h} /ColorSpace /${z.n === 1 ? 'DeviceGray' : z.n === 4 ? 'DeviceCMYK' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${u8.length} >>`, u8);
+  }
+  for (let p = 0; p < pages; p++) {
+    const here = cards.slice(p * per, p * per + per), used = [...new Set(here.map(c => c.key))];
+    const body = here.map((c, i) => { const { x, y } = pdfSlot(i); return `q ${PDF.cw} 0 0 ${PDF.ch} ${x} ${y} cm /I${imgNo(c.key)} Do Q`; }).join('\n') + '\n' + pdfGuides();
+    obj(pageNo(p), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF.W} ${PDF.H}] /Resources << /XObject << ${used.map(k => `/I${imgNo(k)} ${imgNo(k)} 0 R`).join(' ')} >> >> /Contents ${pageNo(p) + 1} 0 R >>`);
+    obj(pageNo(p) + 1, `<< /Length ${body.length} >>`, body);
+  }
+  const n = 3 + keys.length + 2 * pages, xref = at;
+  put(`xref\n0 ${n}\n0000000000 65535 f \n` + Array.from({ length: n - 1 }, (_, i) => String(offs[i + 1]).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(at); let o = 0;
+  for (const b of parts) { out.set(b, o); o += b.length; }
+  return out;
+}
+
+// ---------- the print PDF: the tick list ----------
+// A card prints when it holds final art whose render the PC has filed: plain, or Textless where the card is ticked so.
+function printArt(d, e) { const p = d.picks[e.slug], a = p && p.lib && libArt(p.lib), v = (d.textless || {})[e.slug] ? 'tl' : ''; return a && printKey(a, v) ? { a, v } : null; }
+function pdfCount() { const d = D(), n = [...$('pdfList').querySelectorAll('input:checked')].reduce((t, c) => t + ((d.entries.find(e => e.slug === c.value) || {}).qty || 1), 0); $('pdfGo').textContent = n ? `Build the PDF: ${plural(n, 'card')}, ${plural(Math.ceil(n / 8), 'sheet')}` : 'Build the PDF'; $('pdfGo').disabled = !n; }
+function openPdf() {
+  const d = D(), list = $('pdfList'); list.textContent = '';
+  const rows = d.entries.filter(e => !(d.skip || {})[e.slug]).sort((a, b) => Boolean(printArt(d, b)) - Boolean(printArt(d, a)));   // the cards that can print lead
+  let ready = 0;
+  for (const e of rows) {
+    const ok = printArt(d, e), l = el('label', ok ? '' : 'off'), c = el('input'); c.type = 'checkbox'; c.value = e.slug; c.checked = Boolean(ok); c.disabled = !ok; c.onchange = pdfCount;
+    l.append(c, e.name, el('span', '', ok ? (e.qty > 1 ? `x ${e.qty}` : '') : 'not ready')); list.append(l); ready += ok ? 1 : 0;
+  }
+  $('pdfNote').textContent = `${ready} of ${plural(rows.length, 'card')} in ${deck} ${ready === 1 ? 'has' : 'have'} a finished card from the PC. Letter, landscape, 8 cards a sheet, each with its own 1/16 inch of bleed. Print at 100%, with no scaling.`;
+  pdfCount(); $('pdfDlg').showModal();
+}
+async function doPdf() {
+  const d = D(), want = [...$('pdfList').querySelectorAll('input:checked')].map(c => d.entries.find(e => e.slug === c.value)).filter(e => e && printArt(d, e));
+  if (!want.length) return;
+  $('pdfGo').disabled = true;
+  try {
+    const cards = [];
+    for (const [i, e] of want.entries()) {
+      const { a, v } = printArt(d, e); $('pdfGo').textContent = `Loading ${i + 1} of ${want.length}`;
+      const b = await libPrint(a, v); if (!b) throw new Error(`the finished card of ${e.name} did not load`);
+      const u8 = new Uint8Array(await b.arrayBuffer()); for (let k = 0; k < (e.qty || 1); k++) cards.push({ key: printKey(a, v), u8 });
+    }
+    const split = $('pdfSplit').checked, sets = split ? Array.from({ length: Math.ceil(cards.length / 8) }, (_, i) => cards.slice(i * 8, i * 8 + 8)) : [cards];
+    for (const [i, set] of sets.entries()) {
+      downloadBlob(new Blob([buildPdf(set)], { type: 'application/pdf' }), `${deck}-print${split ? '-' + String(i + 1).padStart(2, '0') : ''}.pdf`);
+      if (split) await new Promise(r => setTimeout(r, 500));   // a browser drops downloads that start together
+    }
+    $('pdfDlg').close(); msg(`Saved ${plural(sets.length, 'PDF')} with ${plural(cards.length, 'card')} to Downloads.`);
+  } catch (err) { msg(`The PDF stopped: ${err.message}.`, true); }
+  finally { pdfCount(); }
 }
 
 // ---------- sync: decks, picks and ticks in one secret gist, so the phone and the PC share every deck ----------
@@ -1752,6 +1877,8 @@ $('form').onsubmit = async ev => {
 $('editList').onclick = () => { $('dname').value = deck; $('dlist').value = D().list; $('dlg').showModal(); };
 $('ddpi').onchange = ev => { const v = Math.round(Number(ev.target.value)); if (v >= 150 && v <= 2400) setDeck('dpi', v); else { msg('The DPI is a number from 150 to 2400.', true); showSet(); } };
 $('work').onclick = $('workBtn').onclick = doWork;
+$('pdfBtn').onclick = openPdf; $('pdfGo').onclick = doPdf; $('pdfCancel').onclick = () => $('pdfDlg').close();
+$('pdfAll').onclick = $('pdfNone').onclick = ev => { for (const c of $('pdfList').querySelectorAll('input:not(:disabled)')) c.checked = ev.target.id === 'pdfAll'; pdfCount(); };
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value = ''; };
 $('refresh').onclick = async () => {
