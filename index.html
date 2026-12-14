@@ -1290,6 +1290,8 @@ async function doImport(file) {
     if (c.pick) { d.picks[c.slug] = c.pick; n++; }
     for (const f of FLAGS) if (c[f]) (d[f] = d[f] || {})[c.slug] = true;
     if (typeof c.note === 'string' && c.note) (d.notes = d.notes || {})[c.slug] = c.note;
+    const have = d.entries.find(e => e.slug === c.slug).qty || 1;   // the file's number is the print count (copiesOf)
+    if (Number.isInteger(c.qty) && c.qty > 0 && c.qty < 100 && c.qty !== have) (d.copies = d.copies || {})[c.slug] = c.qty;
   }
   const dpi = Number(data.dpi); if (dpi >= 150 && dpi <= 2400) d.set = { ...setOf(d), dpi };
   openDeck(data.deck); persist(); msg(`Imported ${plural(n, 'pick')}.`);   // open first: persist stamps the open deck as changed, and sync sends only a stamped deck
@@ -1690,12 +1692,15 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
 }
 
 // ---------- a token's makers ----------
-// The paragraphs of a maker's rules text that make tokens: those that name this token, else every one that creates.
+// The paragraphs of a maker's rules text that make tokens: those that name this token; else any that holds its whole
+// name (The Ring tempts you); else every one that creates.
 function makeLines(text, token) {
-  const paras = text.split('\n').map(p => p.trim()).filter(p => /\bcreates?\b|\btokens?\b/i.test(p));
-  const words = token.split(/[ ,]+/).filter(w => w.length > 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const all = text.split('\n').map(p => p.trim()).filter(Boolean), paras = all.filter(p => /\bcreates?\b|\btokens?\b/i.test(p));
+  const words = token.split(/[ ,]+/).filter(w => w.length > 2 && !/^the$/i.test(w)).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const named = words.length ? paras.filter(p => new RegExp(`\\b(?:${words.join('|')})`, 'i').test(p)) : [];
-  return named.length ? named : paras;
+  if (named.length) return named;
+  const whole = all.filter(p => p.toLowerCase().includes(token.toLowerCase()));
+  return whole.length ? whole : paras;
 }
 function makersHow(token, makers, roots) {
   return makers.map(name => {
