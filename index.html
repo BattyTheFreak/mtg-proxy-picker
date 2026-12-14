@@ -281,6 +281,7 @@ dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:cen
   </div>
   <div class="tools" id="tools" hidden>
     <button id="work" title="One file for Claude: the new picks and the Review decisions">Work file for Claude</button>
+    <button id="reviewAll" title="Every Final card goes back to Review: pass it with Continue, or move its frame or write what to change">Review every card</button>
     <button id="pdfBtn" title="The print file, built here from the finished cards you tick">Print PDF</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
@@ -1877,6 +1878,15 @@ $('form').onsubmit = async ev => {
 $('editList').onclick = () => { $('dname').value = deck; $('dlist').value = D().list; $('dlg').showModal(); };
 $('ddpi').onchange = ev => { const v = Math.round(Number(ev.target.value)); if (v >= 150 && v <= 2400) setDeck('dpi', v); else { msg('The DPI is a number from 150 to 2400.', true); showSet(); } };
 $('work').onclick = $('workBtn').onclick = doWork;
+// A deck whose art became final before the Review screen existed (Awakening) was never walked through: this puts every
+// Final card back in Review, the way Review again does for one card. Continue with nothing changed leaves the card Final.
+$('reviewAll').onclick = async () => {
+  const d = D(), todo = d.entries.filter(e => stepOf(d, e) === 'final' && libArt((d.picks[e.slug] || {}).lib));
+  if (!todo.length) { msg('No card in this deck is Final.'); return; }
+  if (!await ask(`Put ${plural(todo.length, 'Final card')} of ${deck} back in Review? Each stays as it is until you change it.`)) return;
+  for (const e of todo) (d.rev = d.rev || {})[e.slug] = { id: d.picks[e.slug].lib, frame: null, note: '', at: 0, again: true };
+  persist(); renderChips(); renderWall(); msg(`${plural(todo.length, 'card')} in Review. Open one and press Continue to go through them.`);
+};
 $('pdfBtn').onclick = openPdf; $('pdfGo').onclick = doPdf; $('pdfCancel').onclick = () => $('pdfDlg').close();
 $('pdfAll').onclick = $('pdfNone').onclick = ev => { for (const c of $('pdfList').querySelectorAll('input:not(:disabled)')) c.checked = ev.target.id === 'pdfAll'; pdfCount(); };
 $('importBtn').onclick = () => $('importFile').click();
