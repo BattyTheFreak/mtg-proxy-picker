@@ -37,6 +37,7 @@ h1{font:800 clamp(20px,4vw,30px)/1.05 Rubik,sans-serif;margin:0}
 main{max-width:1240px;margin:0 auto;padding:10px max(3vw,16px) 90px}
 .note{color:var(--mute);font-size:14px;margin:8px 0}
 .warn{color:var(--red);font-size:14px;margin:8px 0}
+.makers{margin:8px 0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;font-size:14px}.makers summary{font-weight:700;cursor:pointer}.maker{margin-top:8px}.maker p{margin:2px 0 0;color:var(--mute)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .tools button{font-size:14px;min-height:40px}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--W),var(--U),var(--B),var(--R),var(--G))}
@@ -603,12 +604,15 @@ async function buildDeck(name, text, keepPicks) {
     const pt = shared.has(label(v)) && kw ? `${v.pt} ${kw}` : v.pt;
     roots.push({ card: v.card, kind: v.card.layout === 'meld' ? 'card' : 'token', made_by: [...v.made_by].sort(), pt, qty: 1 });
   }
+  // How each maker makes its token, in the maker's own words (the operator, 2026-12-14): the token's sheet lists them,
+  // so the number of tokens to print is easy to judge.
+  for (const r of roots.filter(r => r.kind === 'token' && r.made_by)) r.how = makersHow(r.card.name, r.made_by, roots);
   // A card that makes a token copy of itself (Vaultborn Tyrant: "create a token that's a copy of it"). Scryfall links
   // only the blank Copy card, so the deck gets the card's own art again as a token entry (the operator, 2026-12-12).
   for (const r of roots.filter(r => r.kind === 'card')) {
     if (roots.some(x => x.kind === 'token' && x.card.name === r.card.name)) continue;   // Scryfall has its own token (Fanatic of Rhonas 4/4)
     const c = r.card, text = [c, ...(c.card_faces || [])].map(f => f.oracle_text || '').join('\n');
-    if (selfCopy(text, c.name.split(' // ')[0])) roots.push({ card: c, kind: 'token', made_by: [c.name], pt: 'token copy', qty: 1 });
+    if (selfCopy(text, c.name.split(' // ')[0])) roots.push({ card: c, kind: 'token', made_by: [c.name], pt: 'token copy', qty: 1, how: makersHow(c.name, [c.name], roots) });
   }
 
   // Every distinct artwork, many cards to a query.
@@ -657,7 +661,7 @@ async function buildDeck(name, text, keepPicks) {
           opts.push({ k: 'mp:' + mp, set: o.set, num: o.num, artist: o.artist, id: o.id, mp, ...(o.back ? { back: true } : {}) });
         } }
       const front = fi ? c.card_faces[0].name : nm;
-      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', cmc: c.cmc || 0, colors: colorsOf(c), opts,
+      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], ...(r.how ? { how: r.how } : {}), type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', cmc: c.cmc || 0, colors: colorsOf(c), opts,
         chars: rulesChars((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''), lines: rulesLines((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''),   // sizes the text box in the framing view
         ...(fi ? { back_of: front } : {}), front, face: fi || 0,
         ...(r.kind === 'card' && !fi ? fmtOf(c) : {}) });
@@ -671,7 +675,7 @@ async function buildDeck(name, text, keepPicks) {
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 7, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 8, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -817,7 +821,7 @@ function upgradePicks() {
 }
 function deckNote(d) {
   const bad = d.notFound && d.notFound.length;
-  msg([d.v >= 7 ? '' : 'Press Refresh all in the menu once: this deck needs new Scryfall data.',
+  msg([d.v >= 8 ? '' : 'Press Refresh all in the menu once: this deck needs new Scryfall data.',
     bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
     ].filter(Boolean).join(' '), bad);
 }
@@ -902,8 +906,18 @@ function renderSheet(keepScroll) {
   const own = all.filter(isOwn), opts = [...own, ...all.filter(o => !isOwn(o)).slice(0, shown)];
   view = opts.map(o => o).sort((a, b) => isOwn(b) - isOwn(a) || tier(a) - tier(b) || ((info(a) || {}).src !== 'mtgpics') - ((info(b) || {}).src !== 'mtgpics') || ((info(b) || {}).w || 0) - ((info(a) || {}).w || 0));
   body.replaceChildren(); tabs.replaceChildren();
-  const sub = [e.type, e.made_by.length ? `made by ${e.made_by.join(', ')}` : '', words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
+  const sub = [e.type, e.made_by.length && !e.how ? `made by ${e.made_by.join(', ')}` : '', words.length ? `${all.length} of ${e.opts.length} arts match` : `${e.opts.length} arts`].filter(Boolean).join(' | ');
   body.append(el('p', 'note', sub));
+  if (e.how && e.how.length) {   // what in the deck makes this token, and how
+    const box = el('details', 'makers'); box.open = true;
+    box.append(el('summary', '', `Made by ${plural(e.how.length, 'card')} in this deck`));
+    for (const m of e.how) {
+      const row = el('div', 'maker'); row.append(el('b', '', m.qty > 1 ? `${m.qty}x ${m.name}` : m.name));
+      for (const l of m.lines.length ? m.lines : ['(no rules line found)']) row.append(el('p', '', l));
+      box.append(row);
+    }
+    body.append(box);
+  }
   if (!e.opts.length) body.append(el('p', 'warn', 'Scryfall has no art for this card.'));
   const strip = el('div', 'strip'); body.append(strip);
   if (own.length) {   // never hidden, whatever its size or a failed load
@@ -1675,6 +1689,22 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   window.addEventListener('resize', () => { if (fr) frFit(); });
 }
 
+// ---------- a token's makers ----------
+// The paragraphs of a maker's rules text that make tokens: those that name this token, else every one that creates.
+function makeLines(text, token) {
+  const paras = text.split('\n').map(p => p.trim()).filter(p => /\bcreates?\b|\btokens?\b/i.test(p));
+  const words = token.split(/[ ,]+/).filter(w => w.length > 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const named = words.length ? paras.filter(p => new RegExp(`\\b(?:${words.join('|')})`, 'i').test(p)) : [];
+  return named.length ? named : paras;
+}
+function makersHow(token, makers, roots) {
+  return makers.map(name => {
+    const r = roots.find(x => x.kind === 'card' && x.card.name === name), c = r && r.card;
+    const text = c ? [c, ...(c.card_faces || [])].map(x => x.oracle_text || '').filter(Boolean).join('\n') : '';
+    return { name, qty: (r && r.qty) || 1, lines: makeLines(text, token) };
+  });
+}
+
 // ---------- the print PDF: the file, written here from the print copies' own bytes ----------
 // Letter landscape, 4 x 2 cards a page with no gap, the block in the middle; each card is 2.625 x 3.625 in, the card
 // plus its own 1/16 in of bleed, so a cut that misses by a hair shows that card's art (the operator, 2026-12-11;
@@ -1918,7 +1948,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 7 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => d.v < 8 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
