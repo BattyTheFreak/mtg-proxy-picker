@@ -53,7 +53,7 @@ h2 span{font:600 13px Inter;color:var(--mute)}
 .slot.done{box-shadow:0 5px 0 var(--sc)}
 .badge svg,.chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 /* The deck's steps, one colour each: the pipeline bar, its tags, and each tile's edge and badge. */
-.s-open{--sc:var(--t3)}.s-frame{--sc:var(--B)}.s-gpt{--sc:var(--t2)}.s-upscale{--sc:var(--t1)}.s-ready{--sc:var(--G)}.s-pc{--sc:#12a05c}.s-skip{--sc:#777}
+.s-open{--sc:var(--t3)}.s-send{--sc:var(--t1)}.s-claude{--sc:var(--t2)}.s-review{--sc:var(--B)}.s-final{--sc:var(--G)}.s-skip{--sc:#777}
 .slot.s-skip img{opacity:.35}
 #pipe{display:flex;gap:2px;height:18px;border-radius:9px;overflow:hidden;max-width:1240px;margin:8px auto 2px}
 #pipe:empty{display:none}
@@ -77,20 +77,7 @@ dialog.menu .chips{flex-wrap:wrap}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px max(3vw,16px) max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
 .selbar[hidden]{display:none}
 .selbar b{flex:1 1 100%;text-align:center;font-size:14px}
-.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
 /* A ChatGPT job, one row: the picked art, an arrow, the result's slot, the card's facts; its buttons under them. */
-.job{background:var(--panel);border:2px solid var(--t2);border-radius:14px;padding:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
-.job.fin{border-color:var(--G)}
-.job .pair{display:flex;align-items:center;gap:4px}
-.job .pair img,.job .empty{width:62px;height:87px;border-radius:8px}
-.job .pair img{display:block;object-fit:contain;background:var(--panel2)}
-.job .jsrc{padding:0;border:0;min-height:0;background:none;box-shadow:none}
-.job .empty{border:2px dashed var(--line);display:grid;place-items:center;font-size:12px;opacity:.8}
-.job .arrow{font-size:18px;opacity:.7}
-.job .jinfo{display:grid;gap:2px;min-width:0}
-.job .jinfo .note{margin:0;font-size:13px}
-.job .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:0}
-.job .acts button{flex:1 1 auto;padding:0 8px;font-size:14px;min-height:40px}
 .plate small{display:block;font-weight:500;opacity:.85}.plate small.short{color:#ffb4a8;opacity:1}
 .slot.back::before{content:"BACK";position:absolute;top:6px;left:6px;z-index:1;border-radius:99px;padding:2px 8px;font:800 11px Rubik;background:#0d0b16d9;color:#fff}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:none}
@@ -133,7 +120,7 @@ dialog.menu .chips{flex-wrap:wrap}
 .gal .tile img{aspect-ratio:5/7}
 .tags{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 8px}
 .tag{font:800 12px Rubik;border-radius:6px;padding:1px 6px;background:var(--panel2)}
-.tag.framed{background:var(--G);color:#062b16}.tag.recompose{background:var(--C);color:#1d1a2b}
+.tag.glob{background:var(--t0);color:#1d1a2b}
 .ubtxt{color:var(--red);font-weight:600}
 /* Zoom: a fixed-height column. The image takes what is left, so the buttons never fall off the screen.
    dvh follows Android Chrome's address bar; vh is the fallback. */
@@ -169,6 +156,8 @@ dialog.menu .chips{flex-wrap:wrap}
 .fr.rec .fonly{display:none}
 .sheet.haspick .tabs,.sheet.haspick .sbody>.note{display:none}
 .sheet.haspick .sbody{padding-bottom:6px}
+.sheet.rv .sbody,.sheet.rv .gal,.sheet.rv .sfind,.sheet.rv .more{display:none}   /* Review: the candidate, the box, the note and the two buttons */
+.fr .nlab{display:block;margin:0 0 4px}#rnote{margin:0 0 8px}
 .sheet.haspick .strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
 .sheet.haspick .strip .tier,.sheet.haspick .strip .grid{display:contents}
 .sheet.haspick .strip .tier>h4,.sheet.haspick .strip .tier>p{display:none}
@@ -177,7 +166,7 @@ dialog.menu .chips{flex-wrap:wrap}
 .sheet.haspick .strip .tile .meta b,.sheet.haspick .strip .tile .meta .src,.sheet.haspick .strip .tile .meta br{display:none}
 .more summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .sbar{position:fixed;left:0;right:0;bottom:0;z-index:2;background:var(--bg);padding:8px max(3vw,16px) max(8px,env(safe-area-inset-bottom));border-top:2px solid var(--line)}
-.sheet .cctl{padding-bottom:84px}
+.sheet .cctl{padding-bottom:150px}   /* room for the bar, two rows high on a phone when Review again shows */
 /* PC: the stage takes the height the screen has left; the preview and the printed card stand beside it at full height */
 @media(min-width:900px){.fr{max-width:none}.fr .fwrap{height:max(420px,calc(100dvh - 380px));grid-template-columns:minmax(0,1fr) auto;gap:14px}.fside{flex-direction:row}
   .fside #fprev{height:100%;width:auto}.fside .fref{height:100%}.fside .fref img{width:auto;height:100%}.fr .fstage{cursor:grab}.fr .fstage:active{cursor:grabbing}}
@@ -194,9 +183,9 @@ dialog.menu .chips{flex-wrap:wrap}
 .cctl{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px);display:grid;gap:6px}
 .cctl .fctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cctl button{min-height:44px}
-.cctl #fnext{flex:1 1 220px;font-size:17px}
+.cctl #fnext{flex:1 1 120px;font-size:17px}
 .nlab{font-weight:600;margin:0}
-#snote{width:100%;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:10px;font:16px/1.4 Inter,sans-serif;resize:vertical}
+#snote,#rnote{width:100%;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:10px;font:16px/1.4 Inter,sans-serif;resize:vertical}
 .cardz{border:0;padding:0;background:none;max-width:96vw;max-height:96dvh}
 .cardz::backdrop{background:#07060ce6}
 .cardz img{display:block;max-width:96vw;max-height:94dvh;width:auto;height:auto;border-radius:14px}
@@ -276,7 +265,6 @@ dialog.form textarea{height:38vh}
   <p class="note" id="msg" aria-live="polite"></p>
   <div class="bar" id="pbar" hidden><i id="pfill"></i></div>
   <input type="file" id="importFile" accept=".json,application/json" hidden>
-  <input type="file" id="finFile" accept="image/*" hidden>
   <div id="list"></div>
 </main>
 <!-- Everything about decks that is not a card: any button in here closes the menu, the settings do not. -->
@@ -285,15 +273,12 @@ dialog.form textarea{height:38vh}
   <div class="chips" id="decks" aria-label="Decks"></div>
   <h4 id="menuDeck">This deck</h4>
   <div class="tools" id="dset" hidden aria-label="Deck settings">
-    <label class="dl" title="Framed: you set the card frame on each art, and the most of the original stays. Recompose: ChatGPT redraws the whole art as a 5:7 card in the theme.">Mode <select id="dmode"><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
-    <label class="dl" id="dthemeL" title="The deck's theme, a name you type. Only cards ticked Themed get it; every other card stays neutral. Empty: no theme">Theme <input id="dtheme" list="dthemes" autocomplete="off" placeholder="none"><datalist id="dthemes"></datalist></label>
     <label class="dl" title="The print resolution this deck aims at. The PC upscales each card toward it, never past 4x.">Target DPI <input id="ddpi" type="number" min="150" max="2400" step="50" inputmode="numeric"></label>
   </div>
   <div class="tools" id="tools" hidden>
-    <button id="export">Export picks</button>
+    <button id="work" title="One file for Claude: the new picks and the Review decisions">Work file for Claude</button>
     <button id="importBtn">Import picks</button>
     <button id="refresh">Refresh from Scryfall</button>
-    <button id="auto" title="Every crop pick moves to mtgpics art where mtgpics has any, then every frame is redone: normal and extended art whole between the title bar and the type line, shrunk to fit, full art whole and centred on the card">Frame all by rule</button>
     <button id="useGlobal" title="Every card in this deck that has a Global art takes it, over the card's own pick">Use Global art</button>
     <button id="editList"title="Change the decklist: picks of cards still in the list stay">Edit list</button>
     <button id="selBtn">Select to download</button>
@@ -303,16 +288,17 @@ dialog.form textarea{height:38vh}
 </dialog>
 <div class="selbar" id="selbar" hidden><b id="selcount"></b><button id="selall">Select all shown</button><button id="selclear">Clear</button><button class="go" id="selgo">Download</button></div>
 
-<div class="selbar" id="sendbar" hidden><button class="go" id="sendBtn">Send to PC</button></div>
+<div class="selbar" id="sendbar" hidden><button class="go" id="workBtn"></button></div>
 
 <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="stitle">
   <div class="shead">
-    <div class="row1"><button id="sclose" aria-label="Back to the deck">←</button><h3 id="stitle"></h3><button id="sframe" hidden>Frame</button></div>
+    <div class="row1"><button id="sclose" aria-label="Back to the deck">←</button><h3 id="stitle"></h3></div>
     <div class="stripe" id="sstripe"></div>
     <div class="tabs" id="tabs"></div>
   </div>
-  <!-- The workspace of a picked card, top to bottom: stage with the preview and the printed card beside it, facts,
-       the box's controls, the art strip (#sbody), the card's note and settings, the bar that stays in view. -->
+  <!-- The workspace of a card with art, top to bottom: stage with the preview and the printed card beside it, facts,
+       the box's controls and the Review note, the art strip (#sbody), the gallery, the card's note and settings, the
+       bar that stays in view. In Review (.sheet.rv) only the stage, its controls, the note and the bar show. -->
   <section class="fr" id="frame" hidden aria-labelledby="ftitle">
     <h4 id="ftitle">Frame</h4>
     <div class="fwrap">
@@ -328,17 +314,16 @@ dialog.form textarea{height:38vh}
       <div class="fnudge" aria-label="Nudge the box"><button id="fnl" aria-label="Nudge left">◀</button><button id="fnu" aria-label="Nudge up">▲</button><button id="fnd" aria-label="Nudge down">▼</button><button id="fnr" aria-label="Nudge right">▶</button></div>
     </div>
     <div class="ftog">
-      <label class="tl fonly"><input type="checkbox" id="flock"> Lock</label>
-      <label class="tl" title="Global: this art and frame for this card in every deck. A deck takes it where the card has no pick yet; a card already picked is never changed"><input type="checkbox" id="sdef"> Global</label>
       <label class="tl fonly"><input type="checkbox" id="fsnap"> Snap</label>
       <label class="tl fonly"><input type="checkbox" id="fover" checked> Overlay</label>
       <label class="tl" title="No rules box on the finished card: type line only, more open art"><input type="checkbox" id="stextless"> Textless</label>
       <label class="tl" title="Hold this card out of the ChatGPT batches until we talk about its art"><input type="checkbox" id="shold"> Hold</label>
     </div>
     <div class="fctl">
-      <button class="go" id="fband" title="The rule: normal and extended art whole between the title bar and the type line, shrunk to fit; full art whole and centred on the card">By rule</button><button id="freset" title="The biggest box that stays inside the art: no ChatGPT">Largest crop</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button>
-      <select id="fratio" aria-label="Card shape"></select>
+      <button id="freset" title="The box as the card opened with it: the largest one inside the art">Reset</button><button id="fwhole" title="The smallest box that holds all the art: nothing cut, ChatGPT fills the rest">Whole art</button><button id="ffillx" title="Both sides of the box on both sides of the art">Fit sides</button><button id="ffilly" title="Top and bottom of the box on the top and bottom of the art">Fit top and bottom</button>
     </div>
+    <label class="nlab fonly" for="rnote">What to change</label>
+    <textarea class="fonly" id="rnote" rows="2" placeholder="Leave it empty when the art is good. A note goes to Claude, who has the art changed."></textarea>
   </section>
   <div class="sfind" id="sfindBox" hidden><input id="sfind" type="search" autocomplete="off" placeholder="Find art: set code, number or artist (DMU, 281, Villeneuve)" aria-label="Find art by set, number or artist"></div>
   <div class="sbody" id="sbody"></div>
@@ -351,16 +336,11 @@ dialog.form textarea{height:38vh}
   <section class="cctl" id="cctl" aria-label="This card">
     <details class="more" id="smore">
       <summary>Note and card settings<span id="snoteDot" hidden> •</span></summary>
-      <div class="fctl">
-        <label class="dl" title="This card alone can leave the deck's mode">Mode <select id="smode"><option value="">Deck</option><option value="framed">Framed</option><option value="recompose">Recompose</option></select></label>
-        <label class="dl" id="ssfxL" title="A comic sound-effect word drawn into the art">Sound effect <select id="ssfx"><option value="">Auto: instants and sorceries</option><option value="on">On</option><option value="off">Off</option></select></label>
-      </div>
-      <label class="tl" title="This card gets the deck's theme. Unticked, it stays neutral"><input type="checkbox" id="sthemed"> Themed</label>
       <label class="tl" title="Leave this card out: no pick needed, nothing on the PC, not printed"><input type="checkbox" id="sskip"> Skip this card</label>
       <label class="nlab" for="snote">Notes</label>
       <textarea id="snote" rows="3" placeholder="Notes to Claude, for this deck only"></textarea>
     </details>
-    <div class="fctl sbar"><button id="sdone">Done</button><button class="go" id="fnext">Lock and next card</button></div>
+    <div class="fctl sbar"><button id="sdone">Done</button><button id="ragain" hidden title="Open this finished art in Review: move the frame or leave a note. The art as it is stays in the library">Review again</button><button id="rback" hidden>Back</button><button class="go" id="fnext">Next card</button></div>
   </section>
 </section>
 
@@ -369,7 +349,7 @@ dialog.form textarea{height:38vh}
   <div class="zt"><span id="zshape" class="shape"></span><span id="ztitle"></span></div>
   <div class="frame"><img id="zimg" alt=""></div>
   <p class="note" id="zfacts"></p>
-  <div class="acts"><button id="zsize">Full size</button><button id="zsave">Download</button><button id="zprev">Prev</button><button id="znext">Next</button><button id="zclose">Close</button><button class="go" id="zpick">Pick this</button></div>
+  <div class="acts"><button id="zsize">Full size</button><button id="zsave">Download</button><button id="zprev">Prev</button><button id="znext">Next</button><button id="zclose">Close</button><button id="zglobal" hidden>Make Global</button><button class="go" id="zpick">Pick this</button></div>
 </dialog>
 
 <dialog class="form" id="dlg">
@@ -385,7 +365,7 @@ dialog.form textarea{height:38vh}
 <dialog class="form" id="syncDlg">
   <form id="syncForm" method="dialog">
     <strong style="font:800 20px Rubik,sans-serif">Sync devices</strong>
-    <p class="note">Decks, picks and ticks save to a secret GitHub gist, so every device with the token sees the same decks. The same token reads the finished art the PC files in the private library. Make the token on github.com under Settings, Developer settings, Personal access tokens, Fine-grained tokens. Repository access: Only select repositories, mtg-proxy-library. Repository permissions: Contents, Read-only. Account permissions: Gists, Read and write. Paste it here once on each device. An older token that has only "gist" still syncs; it shows no finished art. Finished ChatGPT images added on a phone stay on that phone.</p>
+    <p class="note">Decks, picks and ticks save to a secret GitHub gist, so every device with the token sees the same decks. The same token reads the finished art the PC files in the private library. Make the token on github.com under Settings, Developer settings, Personal access tokens, Fine-grained tokens. Repository access: Only select repositories, mtg-proxy-library. Repository permissions: Contents, Read-only. Account permissions: Gists, Read and write. Paste it here once on each device. An older token that has only "gist" still syncs; it shows no finished art.</p>
     <label for="syncTok">GitHub token</label><input id="syncTok" type="password" autocomplete="off">
     <div class="acts"><button type="button" id="syncOff">Turn sync off</button><button type="button" id="syncCancel">Cancel</button><button class="go" id="syncSave">Save and sync</button></div>
   </form>
@@ -402,6 +382,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const API = 'https://api.scryfall.com';
 const KEY = 'mtgpp:v1', SIZES = 'mtgpp:sizes:v2';   // v2: measured with every printing tried on mtgpics
 // The operator's own basics, Dominaria United's stained-glass full arts (DMU 277-281): they lead their land's list.
@@ -409,19 +390,22 @@ const isOwn = o => [o.k, ...(o.alts || [])].some(k => /^dmu\/(27[7-9]|28[01])$/.
 const PAGE = 60;                       // tiles loaded at a time in the pick sheet
 const NAMES = { mtgpics: 'mtgpics', scryfall: 'Scryfall' };
 const TIERS = [
-  ['Ready', 'Card shape and 600+ DPI. No ChatGPT, no upscaling.'],
-  ['Upscale only', 'Card shape, under 600 DPI. chaiNNer brings it up.'],
-  ['ChatGPT extends', '600+ DPI, wrong shape. ChatGPT paints it to 5:7.'],
-  ['ChatGPT and upscale', 'Wrong shape and under 600 DPI.'],
+  ['Card shape', 'Card shape and 600+ DPI. It goes to Review as it is: no ChatGPT.'],
+  ['Card shape, small', 'Card shape, under 600 DPI. It goes to Review as it is, and the PC upscales it.'],
+  ['Redraw', "600+ DPI, another shape. ChatGPT redraws it in the card's shape."],
+  ['Redraw, small', "Another shape and under 600 DPI. ChatGPT redraws it in the card's shape."],
   ['Loading', 'Measuring these images.']];
 
 // ---------- storage ----------
 let store = { decks: {} }, sizes = {};
 try { store = JSON.parse(localStorage.getItem(KEY)) || store; } catch {}
-store.gone = store.gone || {};
-// A card's default art and frame, for every deck: slug -> { pick, frame, textless, at }, or { off: true, at } once removed
-// (kept, so sync carries the removal). A deck takes it only on a card with no pick of its own.
-store.defaults = store.defaults || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
+store.gone = store.gone || {};   // deck name -> when it was deleted, so sync carries the delete to other devices
+store.defaults = store.defaults || {};
+// A card's Global where the operator chose one (Make Global in the gallery): slug -> { id: a library art, at }. With
+// none, the Global is worked out (globalOf). The Global tick from before the one route kept its pick in
+// store.defaults, unread now; one that named a library art still counts where no newer choice exists.
+const oldGlobals = defs => Object.fromEntries(Object.entries(defs || {}).filter(([, x]) => x && !x.off && x.pick && x.pick.lib).map(([s, x]) => [s, { id: x.pick.lib, at: x.at || 1 }]));
+store.globals = { ...oldGlobals(store.defaults), ...(store.globals || {}) };
 try { sizes = JSON.parse(localStorage.getItem(SIZES)) || {}; localStorage.removeItem('mtgpp:sizes:v1'); } catch {}
 // A lost connection looks like a missing image, so those are tried again on each visit; so is an own basic that fell back to a crop.
 for (const [k, s] of Object.entries(sizes)) if (s.src === 'none' || (s.src !== 'mtgpics' && isOwn({ k }))) delete sizes[k];
@@ -436,26 +420,15 @@ let sizeTimer = null;
 function persistSizes() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch {} }, 800); }
 
 let deck = null, filter = 'all', cur = null, view = [], zn = 0, shown = PAGE;
-const FLAGS = ['textless', 'hold', 'skip', 'themed'];   // themed: this card gets the deck's theme; unticked, it stays neutral   // skip: the card is left out of everything (a Poison Counter the table does not need)   // per-card ticks in the sheet header; each travels in the export and the zip
-// Per-card records and the deck's settings: all of them travel with the picks (sync, a rebuild, the export).
-// cmode: slug -> 'framed' | 'recompose', a card that leaves the deck's mode. sfx: slug -> 'on' | 'off'. set: { mode, theme, dpi }.
-// status: { made, cards: slug -> { stage, url } }, the PC's state from scripts/proxy_status.py (Import picks takes that file).
-const SHARED = [...FLAGS, 'frame', 'notes', 'cmode', 'sfx', 'set', 'status', 'auto'];
-// Recompose themes: id -> { label, prompt, sfx, none }. Written by scripts/picker_themes.py from gpt-mode/themes.json.
-const THEMES = /*THEMES*/{"silver-age-comic":{"label":"Silver Age comic","prompt":"Purpose: full-bleed art for a printed Magic: The Gathering proxy card. Image 1 is the card's original artwork. Redraw it, recomposed into a 5:7 portrait. Draw the whole picture as a 1960s Silver Age comic book panel: the original's content in comic ink and print. Generate the image now, with no questions, no plan and no text reply.\n\nIMAGE 1\nOne job: it is the content to redraw. Its shape is not the output's shape.\n\nCARD IDENTITY: KEEP WHAT THE ORIGINAL SHOWS\nA player who knows this card must know the result at a glance as the same card's art. The composition changes to suit the portrait shape. What the picture shows stays.\n- Every figure, creature and focal object in the original appears in the result: the same number, the same identity, the same pose and action, the same costume, armour, weapons and colours of clothing.\n- Faces keep their expression and direction of gaze. Hands keep their grip and gesture.\n- The moment stays the same moment: whatever is hitting, flying, breaking, glowing or casting in the original does exactly that in the result.\n- Remove every mark on top of the painting: the artist's signature, copyright lines, watermarks, logos and set symbols. Paint the scene behind each one.\n\nSCENE: RECOMPOSE INTO 5:7 PORTRAIT\n- The original is rarely 5:7. Rebuild the same scene as a tall portrait. Where the original is wide, extend the scene up into sky, ceiling or canopy and down into ground, floor or water, in the original's own perspective and setting.\n- You may move secondary elements a little closer to the centre so they stay in the picture. Never cut off the main subject, and never shrink it to a small figure in a large empty scene: it fills a good share of the picture.\n- Continue only what the original shows: its architecture, terrain, sky and debris. Invent no new characters, creatures, buildings or landmarks.\n- The COMPOSITION section says which part of the picture the card leaves open. Put the main subject's head, face and the focal action there.\n\nSTYLE: DENSE, GRITTY VINTAGE COMIC PRINT\n- Heavy black ink contours: strong outer silhouettes, thinner interior lines for anatomy, folds, joints and material changes.\n- Dense ink cross-hatching and feathered line work over the whole scene, the background included: stone, sky, cloth, skin, foliage and smoke all carry hatching that builds their form and shadow.\n- Halftone Ben-Day dot texture on almost every surface, in mid-tones and shadows, with dot size and density stepping to turn forms. No large plain or empty areas anywhere.\n- Deep black shadow masses and high contrast. Light comes in narrow bright cuts against dark.\n- Intense, dark, saturated colour: deep reds, oranges, greens, blues and purples, rich and heavy rather than pale or pastel. Colour sits in hard-edged areas inside the black lines; no soft gradients, airbrush, photographic shading or painterly blending.\n- A gritty, worn print texture across the whole image, like an old comic page printed on rough paper with heavy ink.\n- Detail everywhere: the subject is the richest, and the background is still fully drawn and textured.\n- Speed lines, impact bursts and radiating action lines where the original shows motion, impact or magic.\n- Light: keep the original's light source and direction. Translate its glow and shadow into flat colour, black masses and dot screens.\n\nFRAMING\n- Portrait orientation, 5:7 (width to height). Never return a landscape or square image.\n- Full bleed: the art runs to every edge. No panel border, no gutter, no white margin, no card frame.\n\nCONSTRAINTS\n- Lettering only as the SOUND EFFECT or NO LETTERING section says. No captions, speech balloons, logos, titles, signatures, numbers or card elements.\n- No new characters, creatures or focal objects.\n- Never repeat, mirror or tile part of the image to fill space.\n- Reply with the image only.\n\nPRIORITY\nThe sections after this prompt are SOUND EFFECT or NO LETTERING, ABOUT THIS CARD, COMPOSITION and CUSTOM INSTRUCTIONS FOR THIS CARD. ABOUT THIS CARD and COMPOSITION are information. When rules conflict:\n1. Custom instructions win over everything. Follow them exactly and keep every rule they do not touch.\n2. SOUND EFFECT or NO LETTERING comes next.\n3. This prompt comes last.\n\nCORRECTIONS\nA correction from me changes only what it names. Keep everything else exactly the same: the composition, the subject, the style, the lettering and the 5:7 portrait shape.\n","sfx":"SOUND EFFECT\nAdd one comic sound-effect word for the card's main action, the way a 1960s comic letters an impact or a blast.\n- Invent the word from the sound of the action: an impact, a crash, an explosion, a zap, a whoosh, a roar. Make it an invented onomatopoeia, never a plain English word such as CRASH, BANG or BOOM. Spell it as a comic would, with repeated letters and an exclamation mark (for example KRAKOOM!, ZZZRAK!, FWHOOSH!, SKRAKK!). One word, or two joined by a hyphen.\n- Hand-drawn block capitals, large and bold, with jagged, splintered edges, filled with yellow, orange or red, a heavy black outline and a dark drop shadow, tilted along the action, distorted with energy and carrying the same gritty print texture as the art.\n- Place it in the open band between the title bar and the text box, near the action, over sky or background. It never covers a face, and it never touches the title bar.\n- Spell it correctly, letter for letter. It is the only text in the image.\n","none":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n"},"original":{"label":"None (original artist's style)","prompt":"Purpose: full-bleed art for a printed Magic: The Gathering proxy card. Image 1 is the card's original artwork. Redraw it, recomposed into a 5:7 portrait. Paint it in the original's own style and hand, so that it looks as if the artist had painted it at this shape. Generate the image now, with no questions, no plan and no text reply.\n\nIMAGE 1\nOne job: it is the content to redraw. Its shape is not the output's shape.\n\nCARD IDENTITY: KEEP WHAT THE ORIGINAL SHOWS\nA player who knows this card must know the result at a glance as the same card's art. The composition changes to suit the portrait shape. What the picture shows stays.\n- Every figure, creature and focal object in the original appears in the result: the same number, the same identity, the same pose and action, the same costume, armour, weapons and colours of clothing.\n- Faces keep their expression and direction of gaze. Hands keep their grip and gesture.\n- The moment stays the same moment: whatever is hitting, flying, breaking, glowing or casting in the original does exactly that in the result.\n- Remove every mark on top of the painting: the artist's signature, copyright lines, watermarks, logos and set symbols. Paint the scene behind each one.\n\nSCENE: RECOMPOSE INTO 5:7 PORTRAIT\n- The original is rarely 5:7. Rebuild the same scene as a tall portrait. Where the original is wide, extend the scene up into sky, ceiling or canopy and down into ground, floor or water, in the original's own perspective and setting.\n- You may move secondary elements a little closer to the centre so they stay in the picture. Never cut off the main subject, and never shrink it to a small figure in a large empty scene: it fills a good share of the picture.\n- Continue only what the original shows: its architecture, terrain, sky and debris. Invent no new characters, creatures, buildings or landmarks.\n- The COMPOSITION section says which part of the picture the card leaves open. Put the main subject's head, face and the focal action there.\n\nSTYLE: THE ORIGINAL'S OWN\n- Image 1 is the only style reference. Match it exactly: its medium (oil, acrylic, watercolour, gouache, ink, digital paint, whatever it is), its brushwork or line, its palette, its contrast, its level of finish and its texture.\n- Where the original is loose, stay loose. Where it is tight, stay tight. Where it shows canvas, paper grain or visible strokes, the new areas show the same.\n- New areas carry the same amount of detail as the nearest part of the original: no sharper, no smoother, no cleaner.\n- Do not improve, modernise, sharpen, smooth or add polish. No added glow, bloom, lens effects, extra saturation or cinematic lighting.\n- The result reads as one painting made in one sitting. No visible seam, no change of style, grain or sharpness between the original's content and the added scene.\n- Light: keep the original's light source, direction, colour and mood. New areas are lit by the same light.\n\nFRAMING\n- Portrait orientation, 5:7 (width to height). Never return a landscape or square image.\n- Full bleed: the art runs to every edge. No panel border, no gutter, no white margin, no card frame.\n\nCONSTRAINTS\n- Lettering only as the SOUND EFFECT or NO LETTERING section says. No captions, speech balloons, logos, titles, signatures, numbers or card elements.\n- No new characters, creatures or focal objects.\n- Never repeat, mirror or tile part of the image to fill space.\n- Reply with the image only.\n\nPRIORITY\nThe sections after this prompt are SOUND EFFECT or NO LETTERING, ABOUT THIS CARD, COMPOSITION and CUSTOM INSTRUCTIONS FOR THIS CARD. ABOUT THIS CARD and COMPOSITION are information. When rules conflict:\n1. Custom instructions win over everything. Follow them exactly and keep every rule they do not touch.\n2. SOUND EFFECT or NO LETTERING comes next.\n3. This prompt comes last.\n\nCORRECTIONS\nA correction from me changes only what it names. Keep everything else exactly the same: the composition, the subject, the style, the lettering and the 5:7 portrait shape.\n","sfx":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n","none":"NO LETTERING\nNo text anywhere in the image: no sound effects, letters, numbers, symbols, logos or signatures.\n"}}/*THEMES*/;
-const setOf = d => ({ mode: 'framed', theme: '', dpi: 600, ...(d.set || {}) });   // no theme unless the operator types one (2026-12-12)
-// A card's theme: the deck's, and only when the card is ticked Themed. themeKey: the name as the PC and the library write it.
-const themeKey = d => slugify(setOf(d).theme || '');
-const themeOf = (d, e) => (d.themed || {})[e.slug] ? themeKey(d) : '';
-// The prompt a recompose card's Copy message uses: its theme's when the page knows it, the neutral one for an
-// unthemed card, none for a theme only Claude holds the words for.
-const promptOf = (d, e) => themeOf(d, e) ? THEMES[themeOf(d, e)] : THEMES.original;
-const modeOf = (d, e) => (d.cmode || {})[e.slug] || setOf(d).mode;
-const isRec = (d, e) => modeOf(d, e) === 'recompose';
-const autoSfx = e => /\b(Instant|Sorcery)\b/.test(e.type);   // as on the first Xenagos renders; same rule as gpt_batch.py
-const sfxOf = (d, e) => { const v = (d.sfx || {})[e.slug]; return v ? v === 'on' : autoSfx(e); };
+const FLAGS = ['textless', 'hold', 'skip'];   // per-card ticks in the sheet; each travels in the work file. skip: the card is left out of everything (a Poison Counter the table does not need)
+// A deck holds what Scryfall builds (BUILT) and what the operator did: picks, the ticks, notes, set { dpi }, auto,
+// rev (slug -> the decision on the card's art in Review: { id, frame, note, at, again }), sent (slug -> what the last
+// work file carried: { k, rev }) and theme. All that is not BUILT travels with the deck through a rebuild and through
+// sync, so this page never drops a record a newer page added. Kept in the data and unread since the one route: frame
+// (frames on source art), cmode, sfx, themed, status, done, set.mode, set.theme.
+const BUILT = ['v', 'list', 'built', 'at', 'entries', 'notFound', 'basics'];
+const setOf = d => ({ dpi: 600, ...(d.set || {}) });
 // The upscale plan, the same maths as scripts/upscale.py: toward the card's height at the deck's DPI, never past 4x.
-const GPT_H = 1484;   // ChatGPT returns 1060 x 1484 for a 5:7 card
 function upPlan(h, dpi) {
   const T = Math.round(dpi * 3.5), f = Math.min(4, T / h), out = Math.round(h * f);
   return { f, h: out, dpi: Math.round(out / 3.5), model: f <= 1 ? '' : f > 2 ? 'x4plus' : 'x2plus', short: out < T };
@@ -669,7 +642,7 @@ async function buildDeck(name, text, keepPicks) {
           opts.push({ k: 'mp:' + mp, set: o.set, num: o.num, artist: o.artist, id: o.id, mp, ...(o.back ? { back: true } : {}) });
         } }
       const front = fi ? c.card_faces[0].name : nm;
-      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', colors: colorsOf(c), opts,
+      entries.push({ slug, name: nm, kind: r.kind, qty: r.qty || 1, made_by: r.made_by || [], type: (fi == null ? c.type_line : c.card_faces[fi].type_line) || '', cmc: c.cmc || 0, colors: colorsOf(c), opts,
         chars: rulesChars((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''), lines: rulesLines((fi == null ? c.oracle_text : c.card_faces[fi].oracle_text) || ''),   // sizes the text box in the framing view
         ...(fi ? { back_of: front } : {}), front, face: fi || 0,
         ...(r.kind === 'card' && !fi ? fmtOf(c) : {}) });
@@ -678,12 +651,12 @@ async function buildDeck(name, text, keepPicks) {
   // A back face sits right after its front: each face is printed as its own card.
   entries.sort((a, b) => a.front.localeCompare(b.front) || a.face - b.face);
   const old = store.decks[name];
-  // A rebuild keeps what the operator chose: picks, finished images and the per-card ticks.
-  const kept = keepPicks && old ? { picks: old.picks, done: old.done, updated: old.updated, ...Object.fromEntries(SHARED.map(f => [f, old[f]])) } : { picks: {} };
+  // A rebuild keeps all the operator did: everything in the deck that Scryfall does not build.
+  const kept = keepPicks && old ? Object.fromEntries(Object.entries(old).filter(([k]) => !BUILT.includes(k))) : { picks: {} };
   // What a new list changed, for the message: entries that came in and entries that left.
   const had = old ? new Set(old.entries.map(e => e.slug)) : null, has = new Set(entries.map(e => e.slug));
   const diff = had && { added: entries.filter(e => !had.has(e.slug)).map(e => e.name), removed: old.entries.filter(e => !has.has(e.slug)).map(e => e.name) };
-  store.decks[name] = { v: 6, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
+  store.decks[name] = { v: 7, list: text, built: new Date().toLocaleString(), at: Date.now(), entries, notFound, basics, ...kept };
   if (!quiet) store.decks[name].updated = Date.now();
   // Drop picks whose art is gone after a refresh.
   // A pick made under another printing of the same artwork moves to that artwork's option.
@@ -691,9 +664,8 @@ async function buildDeck(name, text, keepPicks) {
     const e = entries.find(x => x.slug === s), o = e && e.opts.find(o => o.k === p.k || (o.alts || []).includes(p.k));
     if (e && p.lib) continue;   // finished art from the library is not a Scryfall printing: it stays while the card does
     if (!o) { delete store.decks[name].picks[s]; continue; }
-    if (o.k !== p.k) { const f = (store.decks[name].done || {})[s]; if (f && f.k === p.k) f.k = o.k; p.k = o.k; }
+    if (o.k !== p.k) p.k = o.k;
   }
-  applyDefaults(store.decks[name]);
   if (recredit(store.decks[name])) store.decks[name].updated = (store.decks[name].updated || 0) + 1;   // just newer than the same copy in the gist, never newer than a real edit
   persist();
   progress(0, 0);
@@ -784,7 +756,7 @@ function renderChips() {
   { const t = fmtLine(D()); $('dfmt').textContent = t; $('dfmt').classList.toggle('bad', t.startsWith('Not legal')); }
   const d = D(), s = setOf(d), n = Object.fromEntries(STEPS.map(([k]) => [k, 0]));
   for (const e of d.entries) n[stepOf(d, e)]++;
-  $('dtag').textContent = `${d.entries.length - n.open} of ${d.entries.length} picked | ${s.mode === 'recompose' ? `Recompose${s.theme ? ': ' + s.theme : ''}` : 'Framed'} | ${s.dpi} DPI`;
+  $('dtag').textContent = `${n.final} of ${d.entries.length - n.skip} final${n.review ? ` | ${n.review} in Review` : ''} | ${s.dpi} DPI`;
   $('menuDeck').textContent = `This deck: ${deck}`;
   const go = k => { filter = k; renderChips(); renderWall(); };
   const isStep = STEPS.some(([k]) => k === filter);
@@ -802,35 +774,15 @@ function renderChips() {
   const on = f.querySelector('.on:not(.add)'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function toggleSelect() { selecting = !selecting; sel.clear(); mq = []; renderChips(); renderWall(); }
-// A card's next step, one for each card: what the bar, its tags and each tile's colour show.
-const STEPS = [['open', 'To pick'], ['frame', 'To frame'], ['gpt', 'ChatGPT'], ['upscale', 'Upscale'], ['ready', 'Ready'], ['pc', 'On the PC'], ['skip', 'Skipped']];
 const svg = p => `<svg viewBox="0 0 20 20" aria-hidden="true">${p}</svg>`;
-const ICON = { frame: svg('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>'), gpt: svg('<path d="M10 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
-  skip: svg('<path d="M5 5l10 10M15 5L5 15"/>'), upscale: svg('<path d="M10 16V4M5 9l5-5 5 5"/>'),ready: svg('<path d="M4 10l4 4 8-8"/>'), pc: svg('<path d="M3 4h14v9H3zM7 17h6M10 13v4"/>') };
-// 'pc': the status file says the PC has gone past the pick (generated, approved, upscaled, framed, in the PDF).
-function stepOf(d, e) {
-  if ((d.skip || {})[e.slug]) return 'skip';
-  if (!d.picks[e.slug]) return 'open';
-  if (!['open', 'picked'].includes(stageOf(d, e))) return 'pc';
-  return needsFrame(d, e) ? 'frame' : laneOfEntry(d, e);
-}
+const ICON = { send: svg('<path d="M10 16V4M5 9l5-5 5 5"/>'), claude: svg('<path d="M10 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
+  review: svg('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>'), final: svg('<path d="M4 10l4 4 8-8"/>'), skip: svg('<path d="M5 5l10 10M15 5L5 15"/>') };
 function openDeck(name) {
-  deck = name;
-  // Once per deck: the Themed tick is new. Before it, a recompose deck's theme was on every card and a new deck got
-  // the comic theme by default. ponytail: only the Xenagos deck was themed on purpose, so it keeps its theme on
-  // every card; any other deck starts with no theme.
-  { const d = store.decks[name]; if (d && !d.themed) { if (/^xenag/.test(name) && (d.set || {}).theme) d.themed = Object.fromEntries(d.entries.map(e => [e.slug, true])); else { d.themed = {}; if (d.set) d.set.theme = ''; } } } try { localStorage.setItem('mtgpp:deck', name); } catch {}
-  const got = applyDefaults(D()); if (got) persist();
+  deck = name; try { localStorage.setItem('mtgpp:deck', name); } catch {}
   $('tools').hidden = $('dset').hidden = false; renderChips(); renderWall();
-  deckNote(D()); if (got) msg(`Global art and frame put on ${got} card${got === 1 ? '' : 's'}.`);
-  upgradePicks();
+  deckNote(D()); settle(); upgradePicks();
 }
-function showSet() {   // the deck settings row follows the open deck
-  const d = D(); if (!d) return;
-  const s = setOf(d);
-  $('dmode').value = s.mode; $('dtheme').value = s.theme; if (document.activeElement !== $('ddpi')) $('ddpi').value = s.dpi;
-  $('dthemeL').hidden = false;
-}
+function showSet() { const d = D(); if (d && document.activeElement !== $('ddpi')) $('ddpi').value = setOf(d).dpi; }   // the deck settings row follows the open deck
 function setDeck(k, v) { const d = D(); d.set = { ...setOf(d), [k]: v }; persist(); renderChips(); renderWall(); }
 // Picks made before the page tried every printing: a Scryfall pick may have mtgpics art now, and a back face
 // picked from mtgpics showed the front's art. Measure those again and point the pick at what wins.
@@ -838,12 +790,10 @@ function upgradePicks() {
   const d = D(), name = deck;
   for (const e of d.entries) {
     const p = d.picks[e.slug], o = p && e.opts.find(x => x.k === p.k);
-    if (!o || (p.src === 'mtgpics' && !o.back)) continue;
+    if (!o || (p.src === 'mtgpics' && !o.back) || (d.sent || {})[e.slug]) continue;   // a pick a work file carried keeps its picture: Claude's result is made from it
     const apply = () => {
       const s = info(o);
       if (deck !== name || !s || !s.url || s.url === p.url || d.picks[e.slug] !== p) return;
-      const f = (d.frame || {})[e.slug], k = s.w / p.w;   // the frame is in the art's pixels: it follows the new file's size
-      if (f && f.k === p.k && p.w && s.w && k !== 1) Object.assign(f, { x: Math.round(f.x * k), y: Math.round(f.y * s.h / p.h), w: Math.round(f.w * k) });
       Object.assign(p, { src: s.src, url: s.url, w: s.w, h: s.h });
       persist(); if (!cur) { renderChips(); renderWall(); }
     };
@@ -852,12 +802,12 @@ function upgradePicks() {
 }
 function deckNote(d) {
   const bad = d.notFound && d.notFound.length;
-  msg([d.v >= 3 ? '' : 'Press Refresh from Scryfall once: the page now finds mtgpics art by card name (tokens, back faces, more sets).',
+  msg([d.v >= 7 ? '' : 'Press Refresh all in the menu once: this deck needs new Scryfall data.',
     bad ? `Not found on Scryfall: ${d.notFound.join(', ')}. Check the spelling.` : '',
     ].filter(Boolean).join(' '), bad);
 }
 function ring() {
-  const d = D(), done = d ? d.entries.filter(e => d.picks[e.slug] || (d.skip || {})[e.slug]).length : 0, n = d ? d.entries.length : 0;
+  const d = D(), done = d ? d.entries.filter(e => ['final', 'skip'].includes(stepOf(d, e))).length : 0, n = d ? d.entries.length : 0;
   $('arc').setAttribute('stroke-dasharray', `${n ? 100 * done / n : 0} 100`);
   $('count').textContent = n ? String(done) : '';   // "of n" is in the line under the deck's name
 }
@@ -866,7 +816,9 @@ function renderWall() {
   const list = $('list'); list.replaceChildren(); list.style.paddingBottom = ''; $('sendbar').hidden = true;
   const d = D();
   if (!d) { list.append(el('p', 'note', 'Open the menu at the top, press "+ New deck" and paste a decklist to start.')); return; }
-  if (!selecting && SEGS.includes(filter)) { shownSlugs = []; renderSel(); renderSeg(); return; }
+  { const todo = d.entries.filter(e => stepOf(d, e) === 'send'), dec = todo.filter(e => rvOf(d, e)).length;   // the work file's bar stays in view while a card waits for it
+    if (todo.length && !selecting) { $('sendbar').hidden = false; list.style.paddingBottom = '76px';
+      $('workBtn').textContent = `Work file for Claude: ${[todo.length - dec ? plural(todo.length - dec, 'new pick') : '', dec ? plural(dec, 'decision') : ''].filter(Boolean).join(', ')}`; } }
   const show = e => filter === 'all' || stepOf(d, e) === filter;
   shownSlugs = d.entries.filter(e => show(e) && d.picks[e.slug]).map(e => e.slug);
   renderSel();
@@ -881,9 +833,9 @@ function renderWall() {
     const h = el('h2', '', 'Basic lands'); h.append(el('span', '', 'your fixed set, ready to print'));
     const wall = el('div', 'wall');
     for (const line of d.basics) {
-      const name = line.replace(/^\d+ /, ''), b = el('div', 'slot done s-ready'), badge = el('span', 'badge');
+      const name = line.replace(/^\d+ /, ''), b = el('div', 'slot done s-final'), badge = el('span', 'badge');
       if (BASICS[name]) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; i.src = `${API}/cards/dmu/${BASICS[name]}?format=image&version=art_crop`; b.append(i); }
-      badge.innerHTML = ICON.ready; b.append(badge, el('span', 'plate', line.replace(' ', 'x ')));
+      badge.innerHTML = ICON.final; b.append(badge, el('span', 'plate', line.replace(' ', 'x ')));
       wall.append(b);
     }
     list.append(h, wall);
@@ -893,17 +845,17 @@ function renderWall() {
 // print files (scripts/basics.py); the page only shows the art.
 const BASICS = { Plains: 277, Island: 278, Swamp: 279, Mountain: 280, Forest: 281 };
 function slot(e) {
-  const d = D(), p = d.picks[e.slug], step = stepOf(d, e), on = sel.has(e.slug);
+  const d = D(), p = d.picks[e.slug], step = stepOf(d, e), on = sel.has(e.slug), a = p && rvOf(d, e);
   const b = el('button', 'slot' + (p || step === 'skip' ? ` done s-${step}` : '') + (on ? ' sel' : '') + (selecting && !p ? ' mute' : ''));
   b.setAttribute('aria-label', `${e.back_of ? 'Back face, ' : ''}${e.name}${p ? `, picked, ${STEPS.find(s => s[0] === step)[1]}` : `, ${e.opts.length} arts`}`);
   if (selecting) b.setAttribute('aria-pressed', String(on));
   if (e.back_of) b.classList.add('back');
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
-  if (p && (p.url || p.lib)) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; picSrc(i, p, 't'); b.append(i); }
+  if (p && (a || p.url || p.lib)) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; if (a) libSrc(i, a, 't'); else picSrc(i, p, 't'); b.append(i); }   // a card in Review shows its candidate
   const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if ((p || step === 'skip') && !on) badge.innerHTML = ICON[step];
   b.append(badge, el('span', 'plate', e.qty > 1 ? `${e.qty}x ${e.name}` : e.name));
   b.onclick = () => {
-    if (!selecting) { openSheet(e); if (filter === 'frame') toFrame(); return; }
+    if (!selecting) { openSheet(e); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
     if (on) sel.delete(e.slug); else sel.add(e.slug);
     mq = []; renderWall();
@@ -917,19 +869,13 @@ function openSheet(e) {
   $('sstripe').style.background = manaFill(e.colors);
   for (const f of FLAGS) $('s' + f).checked = !!(D()[f] || {})[e.slug];
   $('snote').value = (D().notes || {})[e.slug] || '';
-  $('smode').value = (D().cmode || {})[e.slug] || ''; $('smode').options[0].textContent = `Deck: ${setOf(D()).mode === 'recompose' ? 'Recompose' : 'Framed'}`;
-  $('ssfx').value = (D().sfx || {})[e.slug] || '';
-  cardMode(); noteDot(); $('smore').open = false;
+  noteDot(); $('smore').open = false;
   // Android's back gesture closes the sheet instead of leaving the page.
   if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
   $('sheet').classList.add('open'); document.body.style.overflow = 'hidden';
   renderSheet(); $('sheet').scrollTop = 0;
 }
-function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.skip || {})[cur.slug] || (d.cmode || {})[cur.slug] || (d.sfx || {})[cur.slug]); }
-function cardMode() {   // what the card's own controls show in its mode
-  const rec = isRec(D(), cur);
-  const T = promptOf(D(), cur); $('ssfxL').hidden = !rec || !T || T.sfx === T.none;   /* a theme with no sound effects has no choice to show */ $('fnext').textContent = rec || (D().picks[cur.slug] || {}).lib ? 'Next card' : 'Lock and next card';
-}
+function noteDot() { const d = D(); $('snoteDot').hidden = !(((d.notes || {})[cur.slug] || '').trim() || (d.skip || {})[cur.slug]); }
 let sheetTimer = null;
 const rerender = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (cur) renderSheet(true); }, 250); };
 function renderSheet(keepScroll) {
@@ -961,9 +907,9 @@ function renderSheet(keepScroll) {
     sec.append(h, el('p', '', TIERS[t][1]), g); strip.append(sec);
   });
   if (all.length - own.length > shown) { const more = el('button', '', `Show ${Math.min(PAGE, all.length - own.length - shown)} more of ${all.length - own.length - shown}`); more.onclick = () => { shown += PAGE; renderSheet(true); }; body.append(more); }
-  renderGallery(); cardMode();
+  renderGallery();
   if (keepScroll) $('sheet').scrollTop = y;
-  frameButton(); showFrame();
+  showFrame();
   const on = strip.querySelector('.tile.on'); if (on && $('sheet').classList.contains('haspick')) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function tile(o, n, t, pick) {
@@ -983,21 +929,22 @@ function tile(o, n, t, pick) {
 }
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }   // popstate hides it
 window.addEventListener('popstate', () => { if ($('zoom').open) $('zoom').close(); if ($('cardz').open) $('cardz').close(); if ($('sheet').classList.contains('open')) hideSheet(); });
-function hideSheet() { closeFrame(); $('sheet').classList.remove('open', 'haspick'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); }
+function hideSheet() { closeFrame(); $('sheet').classList.remove('open', 'haspick', 'rv'); document.body.style.overflow = ''; cur = null; renderChips(); renderWall(); settle(); }
 
 function zoom(n) { zarts = null; zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
 function showZoom() {
   if (zarts) {   // a finished art from the gallery
-    const a = zarts[zn], s = a.source || {};
-    $('zimg').removeAttribute('src'); libSrc($('zimg'), a, 'v'); $('zimg').alt = `${cur.name}, finished ${a.mode} art`;
+    const a = zarts[zn], s = a.source || {}, G = globalOf(cur), mine = (D().picks[cur.slug] || {}).lib === a.id;
+    $('zimg').removeAttribute('src'); libSrc($('zimg'), a, 'v'); $('zimg').alt = `${cur.name}, final art`;
     $('zshape').className = 'shape s' + (dpiOf(a) >= setOf(D()).dpi ? 0 : 1);
-    $('ztitle').textContent = `Finished art: ${a.mode === 'recompose' ? 'Recompose' : 'Framed'}, ${a.theme || 'neutral'}`;
-    $('zfacts').textContent = `${a.w}x${a.h} px, ${dpiOf(a)} DPI |${[s.set, s.num].filter(Boolean).join(' ')}${s.artist ? ', ' + s.artist : ''} | ${zn + 1} of ${zarts.length}`;
-    $('zpick').textContent = (D().picks[cur.slug] || {}).lib === a.id ? 'Remove pick' : artFits(a) ? 'Use this art' : `Only in a ${a.theme} deck`;
-    $('zpick').disabled = !artFits(a) && (D().picks[cur.slug] || {}).lib !== a.id;
+    $('ztitle').textContent = `Final art: ${a.theme || 'generic'}${a === G ? ', the Global' : ''}`;
+    $('zfacts').textContent = `${a.w}x${a.h} px, ${dpiOf(a)} DPI | ${[s.set, s.num].filter(Boolean).join(' ')}${s.artist ? ', ' + s.artist : ''} | made for ${a.deck} | ${zn + 1} of ${zarts.length}`;
+    $('zpick').textContent = mine ? 'On this card' : artFits(a) ? 'Use this art' : `Only in a ${a.theme} deck`;
+    $('zpick').disabled = mine || !artFits(a);
+    $('zglobal').hidden = Boolean(a.theme); $('zglobal').disabled = a === G; $('zglobal').textContent = a === G ? 'Global' : 'Make Global';
     return;
   }
-  const o = view[zn], s = info(o) || {}, t = tier(o); $('zpick').disabled = false;
+  const o = view[zn], s = info(o) || {}, t = tier(o); $('zpick').disabled = false; $('zglobal').hidden = true;
   delete $('zimg').dataset.want; $('zimg').src = s.url || ''; $('zimg').alt = `${cur.name}, ${o.set} ${o.num}`;
   $('zshape').className = 'shape s' + t;
   $('ztitle').textContent = `${TIERS[t][0]}: ${NAMES[s.src] || ''} ${o.set} ${o.num}`;
@@ -1012,52 +959,30 @@ function pick(o) {
   const d = D(), s = info(o);
   if ($('zoom').open) $('zoom').close();
   if (!s || !s.url) { msg('That image has not loaded yet. Try again in a moment.', true); return; }
-  if (d.done && d.done[cur.slug] && d.done[cur.slug].k !== o.k) dropFinished(cur.slug);   // made from the old pick
-  if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; dropFinished(cur.slug); persist(); renderSheet(true); return; }
+  if ((d.picks[cur.slug] || {}).k === o.k) { delete d.picks[cur.slug]; persist(); renderSheet(true); return; }
   if (fr && frTimer) frSave();
-  const old = d.picks[cur.slug], f = (d.frame || {})[cur.slug];
   d.picks[cur.slug] = { k: o.k, set: o.set, num: o.num, artist: o.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: o.ub };
-  if (f && old && old.w && s.w)   // another art: the frame stays in the same place, scaled to the new art, and unlocks
-    d.frame[cur.slug] = { k: o.k, r: f.r, x: Math.round(f.x * s.w / old.w), y: Math.round(f.y * s.h / old.h), w: Math.round(f.w * s.w / old.w), lock: false };
+  // Another picture: the decision on the old one is gone, and this deck's finished art of the new one comes back if it has one.
+  delete (d.rev || {})[cur.slug]; delete (d.auto || {})[cur.slug];
+  const a = ownFinal(d, deck, cur);
+  if (a) { d.picks[cur.slug] = libPick(a); (d.auto = d.auto || {})[cur.slug] = a.id; msg(`${cur.name}: this deck's finished art of that picture is on the card again.`); }
   persist();
-  renderSheet(true); toFrame();   // stay on the card: the frame panel below shows the new pick
+  renderSheet(true); toFrame();   // stay on the card: the stage shows the new pick
 }
 
-// ---------- finished ChatGPT images: kept on this device in IndexedDB ----------
+// ---------- this device's own copies (IndexedDB): the library's index and pictures, the preview's fonts ----------
 let dbp = null;
 const idb = () => dbp || (dbp = new Promise((res, rej) => {
-  const r = indexedDB.open('mtgpp', 2);   // 2: the 'lib' store, the art library's index and image copies
+  const r = indexedDB.open('mtgpp', 2);   // 'finished' held ChatGPT results added by hand, from before the one route; unread now
   r.onupgradeneeded = () => { for (const s of ['finished', 'lib']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
   r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); res(r.result); }; r.onerror = () => rej(r.error);
 }));
-async function idbDo(mode, fn, name = 'finished') {
+async function idbDo(mode, fn, name = 'lib') {
   const db = await idb();
   return new Promise((res, rej) => { const tx = db.transaction(name, mode), q = fn(tx.objectStore(name)); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
 }
-const fkey = slug => `${deck}/${slug}`;
-const furls = new Map();   // key -> object URL, so a redraw does not reload the blob
-function forgetUrl(key) { if (furls.has(key)) { URL.revokeObjectURL(furls.get(key)); furls.delete(key); } }
-function dropFinished(slug) {
-  const d = D(); if (!d.done || !d.done[slug]) return;
-  delete d.done[slug]; forgetUrl(fkey(slug));
-  idbDo('readwrite', s => s.delete(fkey(slug))).catch(() => {});
-}
-async function addFinished(slug, file) {
-  const d = D(), p = d.picks[slug];
-  let bmp; try { bmp = await createImageBitmap(file); } catch { msg('That file is not an image this browser can read.', true); return; }
-  const w = bmp.width, h = bmp.height; bmp.close();
-  try { await idbDo('readwrite', s => s.put(file, fkey(slug))); }
-  catch { msg('This phone is out of storage for finished images. Send the deck to the PC, then remove finished images.', true); return; }
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  forgetUrl(fkey(slug));
-  (d.done = d.done || {})[slug] = { k: p.k, w, h, type: file.type || 'image/png' };
-  persist(); renderChips(); renderWall();
-  const e = d.entries.find(x => x.slug === slug);
-  msg(Math.abs(w / h - 5 / 7) < 0.01 ? `${e.name}: finished image added, ${w}x${h}, 5:7.`
-    : `${e.name}: added, but it is ${w}x${h}, not 5:7 (ratio ${(w / h).toFixed(2)}). Ask ChatGPT again, or replace it.`, Math.abs(w / h - 5 / 7) >= 0.01);
-}
 
-// ---------- library: finished art from the PC, one image per card art (scripts/library.py push) ----------
+// ---------- library: the PC's art, candidates and final (scripts/library.py push) ----------
 // The index and the image copies sit in a private repository; the sync token reads them. On the PC's own preview
 // with no token, the page reads the same files from ./lib. An art's id never changes; its sha changes when a
 // better file replaces it (upscaled over generated), which is how a cached copy goes stale.
@@ -1077,7 +1002,6 @@ function setLib(j) {
   let ch = false;
   for (const d of Object.values(store.decks)) for (const p of Object.values(d.picks)) { const a = p.lib && libIds.get(p.lib); if (a && (p.w !== a.w || p.h !== a.h)) { p.w = a.w; p.h = a.h; ch = true; } }
   if (ch) try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {}
-  if (deck && D() && applyDefaults(D())) persist();   // a Global that names a library art waited for the index
   if (cur) { renderGallery(); if (fr) showFrame(); } else { renderChips(); renderWall(); }
 }
 async function loadLib() {
@@ -1086,7 +1010,7 @@ async function loadLib() {
   let r; try { r = await libGet('library.json'); } catch { return; }   // offline: keep the copy this device has
   if (!r) { libState = 'denied'; if (cur) renderGallery(); return; }
   const j = await r.json().catch(() => null); if (!j || !Array.isArray(j.arts)) return;
-  libState = 'ok'; setLib(j); takeFinished(); pvFonts();
+  libState = 'ok'; setLib(j); settle(); pvFonts();
   const keep = new Set(j.arts.flatMap(a => [`t/${a.id}:${a.sha}`, `v/${a.id}:${a.sha}`]));   // drop copies of bytes the library replaced
   idbDo('readwrite', s => { s.put(j, 'index'); const q = s.openKeyCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; if (c.key !== 'index' && !String(c.key).startsWith('font/') && !keep.has(c.key)) s.delete(c.key); c.continue(); }; }, 'lib').catch(() => {});
 }
@@ -1104,212 +1028,153 @@ function libUrl(a, kind) {   // kind: t (thumbnail) or v (view copy, 1060 px wid
 function libSrc(img, a, kind) { const ck = `${kind}/${a.id}:${a.sha}`; img.dataset.want = ck; libUrl(a, kind).then(u => { if (u && img.dataset.want === ck) img.src = u; }); }
 function picSrc(img, p, kind) { delete img.dataset.want; if (!p.lib) { img.src = p.url; return; } const a = libArt(p.lib); if (a) libSrc(img, a, kind); }
 const dpiOf = a => Math.round(a.h / 3.5);
-// A card's library arts. A token copy of a card ("Vaultborn Tyrant token copy") also gets the card's own: one picture serves both.
-const galArts = e => [...(libBy.get(e.slug) || []),
-  ...(e.kind === 'token' && / token copy$/.test(e.name) ? libBy.get(slugify(e.name.replace(/ token copy$/, ''))) || [] : [])];
-// A finished art takes the place of the picked art it was made from, with no press (the operator, 2026-12-13: "I'd like
-// that to just happen"). Only neutral art made for this deck, from this very picture, in the card's mode; a card with a
-// themed version too is the operator's choice. It also follows a redo: the library then holds a new art and the old id is
-// gone. `auto` (slug -> art id) remembers what was put in, so a card the operator changes back stays changed.
-function finishedFor(d, n, e) {
-  const p = d.picks[e.slug]; if (!p || (d.skip || {})[e.slug] || (d.done || {})[e.slug]) return null;
-  const arts = (libBy.get(e.slug) || []).filter(a => a.deck === n && a.mode === modeOf(d, e));
-  if (!arts.length || arts.some(a => a.theme)) return null;
-  const a = arts[arts.length - 1];
-  return (p.lib ? !libIds.has(p.lib) : p.url && p.url === (a.source || {}).url) && (d.auto || {})[e.slug] !== a.id ? a : null;
-}
 const libPick = a => { const s = a.source || {}; return { k: 'lib:' + a.id, lib: a.id, set: s.set || '', num: s.num || '', artist: s.artist || 'unknown', src: 'library', url: '', w: a.w, h: a.h }; };
+
+// ---------- the one route: where each card is, worked out from the deck's records and the library's index ----------
+// To pick: no art chosen and no Global. To send: a pick, or a Review decision, that no work file holds yet. At Claude:
+// the last work file holds it and the answer is not back. Review: a candidate, a result the PC uploaded, waits for a
+// decision. Final: the card holds finished art. No status file is imported: the library is the PC's answer.
+// ponytail: a theme's own arts are left out of every rule here (!a.theme). The theme pass, stage 5 of
+// docs/pipeline-overhaul-plan.md, adds the deck's active theme to these filters.
+const STEPS = [['open', 'To pick'], ['send', 'To send'], ['claude', 'At Claude'], ['review', 'Review'], ['final', 'Final'], ['skip', 'Skipped']];
+const MADE = { recompose: 'Redrawn', source: 'Original art', crop: 'Crop', extend: 'Extended', edit: 'Edited', theme: 'Themed', framed: 'Framed' };
+const RATIOS = { std: [5 / 7, '5:7 card'], tall: [5 / 12, 'Tall 5:12: Saga, Class, Case'], wide: [2.9, 'Wide 2.9:1: Battle, Room'] };
+// A box { x, y, w, r: shape } on an art { w, h }, both in the art's pixels: how far it hangs off each side.
+function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
+function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
+const finalsOf = slug => (libBy.get(slug) || []).filter(a => a.stage === 'final');
+// A card's final arts, from every deck. A token copy of a card ("Vaultborn Tyrant token copy") also gets the card's own: one picture serves both.
+const galArts = e => [e.slug, ...(e.kind === 'token' && / token copy$/.test(e.name) ? [slugify(e.name.replace(/ token copy$/, ''))] : [])].flatMap(finalsOf);
+// The Global, the art a card takes by itself: the operator's choice, else the card's first final generic art, one of
+// this route or of a recompose deck before a legacy framed one. The index lists arts in the order they became final.
+function globalOf(e) {
+  const g = galArts(e).filter(a => !a.theme), o = store.globals[e.slug];
+  return (o && g.find(a => a.id === o.id)) || g.find(a => a.made !== 'framed') || g[0] || null;
+}
+// This deck's newest candidate of the card. On a card that holds a picked printing, it is the one made from that
+// picture (the same source). On a card that holds finished art, it is the answer to a decision: its `parent` is the
+// card's art or the art the decision was on.
+function candOf(d, e, n = deck) {
+  const p = d.picks[e.slug], r = (d.rev || {})[e.slug], a = (libBy.get(e.slug) || []).filter(a => a.deck === n && a.stage === 'review' && !a.theme).pop();
+  return a && p && (p.lib ? Boolean(r && a.parent && [p.lib, r.id].includes(a.parent)) : p.url === (a.source || {}).url) ? a : null;
+}
+// The art the Review screen is about: the candidate, or the card's own final art after Review again.
+function rvOf(d, e, n = deck) {
+  const r = (d.rev || {})[e.slug], p = d.picks[e.slug];
+  return candOf(d, e, n) || (r && r.again && p && p.lib === r.id && libArt(r.id)) || null;
+}
+const decided = (d, e, a) => { const r = (d.rev || {})[e.slug]; return Boolean(a && r && r.id === a.id && r.at); };
+function stepOf(d, e, n = deck) {
+  if ((d.skip || {})[e.slug]) return 'skip';
+  const p = d.picks[e.slug]; if (!p) return 'open';
+  const a = rvOf(d, e, n), s = (d.sent || {})[e.slug] || {};
+  if (a) return !decided(d, e, a) ? 'review' : s.rev === d.rev[e.slug].at ? 'claude' : 'send';
+  return p.lib ? 'final' : s.k === p.k ? 'claude' : 'send';
+}
+// What a decision asks of the PC: 'good' (final as it is), 'crop' (no ChatGPT), 'fill' (ChatGPT paints the empty
+// part) or 'edit' (a note: Claude writes the change).
+const askOf = (r, a) => r.note ? 'edit' : !r.frame ? 'good' : hangs({ ...r.frame, r: a.shape || 'std' }, a) ? 'fill' : 'crop';
+// The library's answers go on the cards by themselves, in every deck (the operator, 2026-12-13: "I'd like that to just
+// happen"). This deck's newest final art takes the place of the picture it was made from, or of the art a decision was
+// open on. `auto` (slug -> art id) remembers it, so a card the operator changes back stays changed. A card that also
+// has a themed art of this deck is the operator's choice.
+function ownFinal(d, n, e) {
+  const p = d.picks[e.slug], r = (d.rev || {})[e.slug], mine = finalsOf(e.slug).filter(a => a.deck === n), a = mine.filter(a => !a.theme).pop();
+  if (!a || !p || p.lib === a.id || mine.some(a => a.theme) || (d.skip || {})[e.slug] || (d.auto || {})[e.slug] === a.id) return null;
+  return (p.lib ? !libIds.has(p.lib) || Boolean(r && [p.lib, a.id].includes(r.id)) : Boolean(p.url) && p.url === (a.source || {}).url) ? a : null;
+}
 let synced = false;   // a sync has ended well since the page opened: the decks here are the newest, so a change may be stamped
-function takeFinished() {
-  if (libState !== 'ok' || cur || (sync.token ? !synced : !LOCAL)) return;   // an open card is left alone; the next sync comes back to it
+function settle() {
+  if (libState !== 'ok' || cur || (sync.token ? !synced : !LOCAL)) return;   // an open card is left alone: closing it comes back here
   let n = 0;
   for (const [name, d] of Object.entries(store.decks)) {
     let here = 0;
-    for (const e of d.entries || []) { const a = finishedFor(d, name, e); if (!a) continue; d.picks[e.slug] = libPick(a); (d.auto = d.auto || {})[e.slug] = a.id; here++; }
+    for (const e of d.entries || []) {
+      const a = ownFinal(d, name, e) || (!d.picks[e.slug] && !(d.skip || {})[e.slug] && globalOf(e));   // a card with no art takes its Global
+      if (!a) continue;
+      d.picks[e.slug] = libPick(a); if (a.deck === name) (d.auto = d.auto || {})[e.slug] = a.id;
+      delete (d.rev || {})[e.slug]; here++;
+    }
     if (here) { d.updated = Date.now(); n += here; }
   }
   if (!n) return;
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {}
   syncSoon(); renderChips(); renderWall();
-  msg(`Finished art is now on ${n} card${n === 1 ? '' : 's'}.`);
+  msg(`Finished art is now on ${plural(n, 'card')}.`);
 }
-console.assert((() => { const kb = libBy, ki = libIds, A = { id: 'x-1', slug: 'x', deck: 'q', mode: 'framed', theme: '', source: { url: 'u' } };
-  libBy = new Map([['x', [A]]]); libIds = new Map([['x-1', A]]);
-  const e = { slug: 'x' }, d = (p, more) => ({ picks: { x: p }, ...more }), t = (D, n = 'q') => Boolean(finishedFor(D, n, e));
-  const ok = [t(d({ url: 'u' })), t(d({ lib: 'x-0' })), !t(d({ url: 'v' })), !t(d({ url: 'u' }), 'other'), !t(d({ url: 'u' }, { auto: { x: 'x-1' } })), !t(d({ lib: 'x-1' })), !t(d({ url: 'u' }, { cmode: { x: 'recompose' } })), !t({ picks: {} })];
-  libBy.set('x', [A, { ...A, id: 'x-2', theme: 'dinos' }]); ok.push(!t(d({ url: 'u' })));
-  libBy = kb; libIds = ki; return ok.every(Boolean); })(), 'finishedFor');
+console.assert((() => { const kb = libBy, ki = libIds, kg = store.globals, ok = [];
+  const A = (id, more) => ({ id, slug: 'x', deck: 'q', stage: 'final', made: 'recompose', theme: '', shape: 'std', w: 1000, h: 1400, source: { url: 'u' }, ...more });
+  const put = arts => { libBy = new Map([['x', arts]]); libIds = new Map(arts.map(a => [a.id, a])); };
+  const e = { slug: 'x', kind: 'card', name: 'X' }, F = A('x-f', { made: 'framed' }), G = A('x-g', { deck: 'other' }), C = A('x-c', { stage: 'review' }), CF = { ...C, stage: 'final' };
+  store.globals = {}; put([F, G]); ok.push(globalOf(e) === G);   /* a route art before a legacy framed one */
+  store.globals = { x: { id: 'x-f', at: 1 } }; ok.push(globalOf(e) === F); store.globals = {};
+  let d = { picks: {} }; ok.push(stepOf(d, e, 'q') === 'open');
+  d = { picks: { x: { k: 'p', url: 'u' } } }; put([G]); ok.push(stepOf(d, e, 'q') === 'send', !ownFinal(d, 'q', e));   /* another deck's art is not this deck's answer */
+  d.sent = { x: { k: 'p', rev: 0 } }; ok.push(stepOf(d, e, 'q') === 'claude');
+  put([G, C]); ok.push(stepOf(d, e, 'q') === 'review', stepOf(d, e, 'other') === 'claude');   /* a candidate belongs to its deck */
+  d.rev = { x: { id: 'x-c', frame: null, note: '', at: 5 } }; ok.push(stepOf(d, e, 'q') === 'send', askOf(d.rev.x, C) === 'good');
+  d.sent.x.rev = 5; ok.push(stepOf(d, e, 'q') === 'claude');
+  put([G, CF]); ok.push(ownFinal(d, 'q', e) === CF);   /* passed: the same id, final now */
+  d = { picks: { x: { k: 'lib:x-c', lib: 'x-c', url: '' } }, auto: { x: 'x-c' } }; ok.push(stepOf(d, e, 'q') === 'final', !ownFinal(d, 'q', e));
+  d.rev = { x: { id: 'x-c', frame: null, note: '', at: 0, again: true } }; ok.push(stepOf(d, e, 'q') === 'review');   /* Review again */
+  d.rev.x.at = 7; d.rev.x.frame = { x: 0, y: -200, w: 1000, h: 1400 };
+  ok.push(stepOf(d, e, 'q') === 'send', askOf(d.rev.x, C) === 'fill', askOf({ frame: { x: 100, y: 100, w: 500, h: 700 } }, C) === 'crop', askOf({ note: 'n' }, C) === 'edit');
+  const Y = A('x-y', { stage: 'review', parent: 'x-c' }), YF = { ...Y, stage: 'final' };
+  put([G, CF, Y]); ok.push(rvOf(d, e, 'q') === Y, stepOf(d, e, 'q') === 'review');   /* its answer: a new candidate */
+  put([G, CF, A('x-z', { stage: 'review' })]); ok.push(rvOf(d, e, 'q') === CF);   /* a candidate left over from another art is not the answer */
+  put([G, CF, YF]); d.rev.x = { id: 'x-y', at: 9 }; ok.push(ownFinal(d, 'q', e) === YF);
+  libBy = kb; libIds = ki; store.globals = kg; return ok.every(Boolean); })(), 'the one route');
+
+// ---------- the gallery: a card's final arts from every deck ----------
 function renderGallery() {
   if (!cur) return;
-  const arts = galArts(cur), g = $('galGrid'), p = D().picks[cur.slug];
+  const arts = galArts(cur), g = $('galGrid'), p = D().picks[cur.slug], G = globalOf(cur);
   g.replaceChildren();
-  $('galNote').textContent = arts.length ? 'Every finished version of this card, from all your decks. Tap one to view it, or to use it here.'
+  $('galNote').textContent = arts.length ? 'Every finished version of this card, from all your decks. Tap one to view it, to use it here or to make it the Global.'
     : libState === 'denied' ? "This device's token cannot read the art library. The menu's Sync devices says which token to make."
     : libState === 'off' ? 'Turn on Sync devices in the menu to see the finished art from the PC.' : 'No finished art for this card yet.';
   arts.forEach((a, n) => {
     const b = el('button', 'tile' + (p && p.lib === a.id ? ' on' : '')), i = el('img'), t = el('span', 'tags');
     i.alt = ''; libSrc(i, a, 't');
-    t.append(el('span', 'tag ' + a.mode, a.mode === 'recompose' ? 'Recompose' : 'Framed'), el('span', 'tag', a.theme || 'Neutral'), el('span', 'tag', `${dpiOf(a)} DPI`));
-    b.setAttribute('aria-label', `View finished ${a.mode} art${a.theme ? ', theme ' + a.theme : ''}`);
+    if (a === G) t.append(el('span', 'tag glob', 'Global'));
+    t.append(el('span', 'tag', a.theme || 'Generic'), el('span', 'tag', `${dpiOf(a)} DPI`));
+    b.setAttribute('aria-label', `View final art${a.theme ? ', theme ' + a.theme : ''}${a === G ? ', the Global' : ''}`);
     b.append(i, t); b.onclick = () => zoomLib(n); g.append(b);
   });
 }
 let zarts = null;   // the gallery's arts while the zoom shows one of them; null while it shows the printings
 function zoomLib(n) { zarts = galArts(cur); zn = n; $('zimg').classList.remove('actual'); $('zsize').textContent = 'Full size'; showZoom(); if (!$('zoom').open) $('zoom').showModal(); }
-// A finished art becomes this card's art. It is 5:7 already, so it takes no frame and no ChatGPT step, and the
-// card takes the art's mode whatever the deck's mode is (the operator, 2026-12-12).
 // A themed art belongs to its theme: only a deck whose theme or name matches the tag may use it (the operator,
-// 2026-12-12: dinoized art "can only be selected within the corresponding deck"). Neutral art fits every deck.
-const artFits = a => !a.theme || a.theme === themeKey(D()) || a.theme === deck;
+// 2026-12-12: dinoized art "can only be selected within the corresponding deck"). Generic art fits every deck.
+const artFits = a => !a.theme || a.theme === (D().theme || '') || a.theme === deck;
+// A final art becomes this card's art: the card is Final at once.
 function useArt(a) {
-  if (!artFits(a) && (D().picks[cur.slug] || {}).lib !== a.id) return;
   const d = D();
+  if (!artFits(a) || (d.picks[cur.slug] || {}).lib === a.id) return;
   if ($('zoom').open) $('zoom').close();
-  if ((d.picks[cur.slug] || {}).lib === a.id) { delete d.picks[cur.slug]; persist(); renderSheet(true); return; }
   if (fr && frTimer) frSave();
-  dropFinished(cur.slug);
-  d.picks[cur.slug] = libPick(a);
-  d.cmode = d.cmode || {}; if (a.mode !== setOf(d).mode) d.cmode[cur.slug] = a.mode; else delete d.cmode[cur.slug];
-  persist(); $('smode').value = d.cmode[cur.slug] || ''; cardMode(); noteDot(); renderSheet(true); $('sheet').scrollTop = 0;
-  msg(`${cur.name}: finished ${a.mode} art. It needs no frame and no ChatGPT step.`);
+  d.picks[cur.slug] = libPick(a); delete (d.rev || {})[cur.slug];
+  persist(); renderSheet(true); $('sheet').scrollTop = 0;
+  msg(`${cur.name}: this final art is on the card now.`);
+}
+// The operator's own choice of Global. Decks keep what their cards hold; a card with no art takes the new one.
+function makeGlobal(a) {
+  store.globals[cur.slug] = { id: a.id, at: Date.now() }; persist();
+  renderGallery(); showZoom();
+  msg(`${cur.name}: this art is the Global now. A deck takes it where the card has no art; "Use Global art" in the menu puts it on this deck's cards.`);
 }
 
-// ---------- work view: what goes to ChatGPT, what the PC upscales ----------
-const readyW = d => setOf(d).dpi * 2.5;   // the card's width at the deck's DPI
-const laneOf = (p, d) => !(p.w / p.h >= 0.66 && p.w / p.h <= 0.75) ? 'gpt' : p.w >= readyW(d) ? 'ready' : 'upscale';   // same rule as proxy.py
-// The lane before any finished image. Recompose: always ChatGPT. Framed: a note sends the card to ChatGPT (any
-// change beyond upscaling, as gpt_batch.py queues it); a locked frame decides next: inside the art it is a crop
-// (no ChatGPT), hanging off it needs ChatGPT.
-const baseLane = (d, e) => {
-  const p = d.picks[e.slug]; if (!p) return null;
-  // Finished art from the library: no frame, no ChatGPT. Judged by height, as upscale.py does: an art made a few
-  // pixels narrow of 5:7 is still full height.
-  if (p.lib) return p.h >= setOf(d).dpi * 3.5 ? 'ready' : 'upscale';
-  if (isRec(d, e) || gptNote(d, e)) return 'gpt';
-  const f = frameOf(d, e); return f && f.lock ? (hangs(f, p) ? 'gpt' : f.w >= readyW(d) ? 'ready' : 'upscale') : laneOf(p, d);
-};
-// A finished ChatGPT image goes to upscaling, as gpt_batch.py leaves it.
-const laneOfEntry = (d, e) => { const b = baseLane(d, e); return b && (d.done || {})[e.slug] ? 'upscale' : b; };
-
-// The height the PC upscales from: the finished image, ChatGPT's result to come, a locked crop, or the art itself.
-function planOf(d, e) {
-  const p = d.picks[e.slug], f = frameOf(d, e), done = (d.done || {})[e.slug];
-  const h = done ? done.h : baseLane(d, e) === 'gpt' ? GPT_H : f && f.lock && !isRec(d, e) ? Math.round(f.w / RATIOS[f.r][0]) : p.h;
-  return upPlan(h, setOf(d).dpi);
-}
 const planText = u => u.model ? `${u.f.toFixed(2)}x ${u.model} to ${u.dpi} DPI${u.short ? ' (short at 4x)' : ''}` : 'no upscale';
-// The note without its "skip proxyshop" line: that is an order to the PC's pipeline (split_note in proxy.py).
-const gptNote = (d, e) => ((d.notes || {})[e.slug] || '').replace(/^[ \t]*skip (?:the )?proxy ?shop(?: frame)?[ \t.!]*$\n?/gim, '').trim();
-// The ChatGPT message for a recompose card, built as gpt_batch.py builds it (recompose_card): the theme's prompt,
-// the sound-effect or no-lettering block, the card, where the frame will sit. The operator's note is for Claude and
-// never goes in; Claude's own per-card notes (card-notes.json) are added on the PC only.
-function gptMessage(d, e) {
-  const T = promptOf(d, e); if (!T) return null;
-  const pct = v => `${Math.round((v - ART_T) / ART_H * 100)}%`, top = cardTextTop(d, e);
-  return [T.prompt.trim(), (sfxOf(d, e) ? T.sfx : T.none).trim(),
-    `ABOUT THIS CARD (what the art depicts, to understand the subject)\n- Card: ${e.name}\n- Type: ${e.type}`,
-    'COMPOSITION (heights from the top of the 5:7 result)\n'
-      + `- ${pct(0.0705)} to ${pct(TITLE_BOTTOM)}: the card's title bar, solid. Nothing important here.\n`
-      + `- ${pct(TITLE_BOTTOM)} to ${pct(top)}: open, the part of the card people look at. The subject's head and the focal action go here.\n`
-      + `- ${pct(top)} to ${pct(0.9015)}: the ${(d.textless || {})[e.slug] ? 'type line' : 'text box'}, see-through. Body, ground or background may run behind it.`].filter(Boolean).join('\n\n') + '\n\nSend this prompt to the image tool exactly as written.';
-}
-// ---------- status board: how far each card is on the PC, from the status file scripts/proxy_status.py writes ----------
-const STAGES = [['open', 'To pick'], ['picked', 'Picked'], ['generated', 'Generated'], ['approved', 'Approved'], ['upscaled', 'Upscaled'], ['framed', 'Framed'], ['pdf', 'In the PDF']];
-// A pick changed after the status file was made is only Picked again: the PC's work was on the old art.
-function stageOf(d, e) { const p = d.picks[e.slug], s = ((d.status || {}).cards || {})[e.slug]; return !p ? 'open' : s && (s.url === 'chatgpt' || s.url === p.url) ? s.stage : 'picked'; }
-function importStatus(data) {
-  const d = store.decks[data.deck];
-  if (!d || !data.cards || typeof data.cards !== 'object') { msg(`That status file is for the deck "${data.deck}", which is not here.`, true); return; }
-  const cards = {};
-  for (const [slug, c] of Object.entries(data.cards)) if (c && STAGES.some(s => s[0] === c.stage) && typeof c.url === 'string') cards[slug] = { stage: c.stage, url: c.url };
-  d.status = { made: String(data.made || '').slice(0, 40), cards };
-  filter = 'pc'; openDeck(data.deck); persist();   // persist stamps the open deck as changed, so open it first
-  msg(`Imported the PC status of ${Object.keys(cards).length} cards.`);
-}
-let addTarget = null;
-// A bar segment's own view: that step's facts above its cards. ChatGPT cards are job rows; a finished image keeps
-// its row in Upscale, where Replace and Remove stay in reach. Send to PC stays in view under the three phone steps.
-const SEGS = ['gpt', 'upscale', 'ready', 'pc'];
-function renderSeg() {
-  const d = D(), list = $('list'), done = d.done || {}, dpi = setOf(d).dpi, px = `${Math.round(dpi * 2.5)} x ${Math.round(dpi * 3.5)} px`;
-  const cards = d.entries.filter(e => stepOf(d, e) === filter);
-  if (filter === 'pc') {
-    list.append(el('p', 'note', `The PC's state on ${(d.status || {}).made || 'no date'}. A card whose pick changed after that is back at its phone step. For a newer state, ask Claude for a new status file and import it.`));
-    for (const [k, t] of STAGES.slice(2)) {
-      const group = cards.filter(e => stageOf(d, e) === k); if (!group.length) continue;
-      const h = el('h2', '', t); h.append(el('span', '', `${group.length} of ${d.entries.length}`));
-      const wall = el('div', 'wall'); for (const e of group) wall.append(slot(e));
-      list.append(h, wall);
-    }
-    return;
-  }
-  $('sendbar').hidden = false; list.style.paddingBottom = '76px';
-  const short = cards.filter(e => planOf(d, e).short);
-  const lead = { gpt: 'Save art, attach it in a new chat of your ChatGPT project and send "go". A recompose card: paste Copy message in place of "go". Save the result, then press Add finished.',
-    upscale: `The PC brings these toward ${dpi} DPI (${px}), never past 4x.`, ready: `Card shape and ${dpi} DPI already (${px}).` }[filter];
-  list.append(el('p', 'note', cards.length ? lead : 'No card is at this step.'));
-  if (short.length) list.append(el('p', 'warn', `${short.length} fall short of ${dpi} DPI at the 4x cap: ${short.map(e => `${e.name} (${planOf(d, e).dpi})`).join(', ')}.`));
-  const rows = cards.filter(e => filter === 'gpt' || done[e.slug]), tiles = cards.filter(e => !rows.includes(e));
-  if (rows.length) {
-    if (filter === 'upscale') { const h = el('h2', '', 'From ChatGPT'); h.append(el('span', '', `${rows.length} finished`)); list.append(h); }
-    const g = el('div', 'jobs'); for (const e of rows) g.append(job(e)); list.append(g);
-  }
-  if (tiles.length) {
-    if (rows.length) { const h = el('h2', '', 'From the picked art'); h.append(el('span', '', `${tiles.length} cards`)); list.append(h); }
-    const wall = el('div', 'wall');
-    for (const e of tiles) {
-      const b = slot(e), u = planOf(d, e);
-      if (u.model) b.querySelector('.plate').append(el('small', u.short ? 'short' : '', `${u.f.toFixed(1)}x to ${u.dpi} DPI`));
-      wall.append(b);
-    }
-    list.append(wall);
-  }
-}
-function finishedSrc(slug, img) {
-  const key = fkey(slug);
-  if (furls.has(key)) { img.src = furls.get(key); return; }
-  idbDo('readonly', s => s.get(key)).then(b => { if (b) { furls.set(key, URL.createObjectURL(b)); img.src = furls.get(key); } }).catch(() => {});
-}
-function job(e) {
-  const d = D(), p = d.picks[e.slug], f = (d.done || {})[e.slug];
-  const box = el('div', 'job' + (f ? ' fin' : ''));
-  const pair = el('div', 'pair');
-  const a = el('button', 'jsrc'), ai = el('img'); ai.alt = ''; ai.loading = 'lazy'; picSrc(ai, p, 't'); a.append(ai);
-  a.setAttribute('aria-label', `Open ${e.name}`); a.onclick = () => openSheet(e);
-  const arrow = el('span', 'arrow', '→'); arrow.setAttribute('aria-hidden', 'true');
-  let b; if (f) { b = el('img'); b.alt = `${e.name}, finished`; finishedSrc(e.slug, b); } else b = el('div', 'empty', 'Result');
-  pair.append(a, arrow, b);
-  const rec = isRec(d, e), text = rec && gptMessage(d, e);
-  const info = el('div', 'jinfo');
-  info.append(el('b', '', (e.back_of ? 'BACK: ' : '') + (e.qty > 1 ? `${e.qty}x ${e.name}` : e.name)),
-    el('span', 'note', `${rec ? `Recompose${sfxOf(d, e) ? ', sound effect' : ''}` : 'Framed'} | ${p.w}x${p.h}${f ? ` to ${f.w}x${f.h}${Math.abs(f.w / f.h - 5 / 7) < 0.01 ? '' : ', not 5:7'}` : ''}`),
-    el('span', 'note', `then ${planText(planOf(d, e))}`));
-  const acts = el('div', 'acts');
-  const save = el('button', '', 'Save art'); save.onclick = () => saveArt(e, p);
-  acts.append(save);
-  if (text) { const cp = el('button', '', 'Copy message'); acts.append(cp);
-    cp.onclick = () => navigator.clipboard.writeText(text).then(() => msg(`${e.name}: message copied. Paste it in a new ChatGPT chat with the art.`), () => msg('This browser did not allow the copy.', true)); }
-  const add = el('button', 'go', f ? 'Replace' : 'Add finished'); add.onclick = () => { addTarget = e.slug; $('finFile').click(); };
-  acts.append(add);
-  if (f) { const rm = el('button', '', 'Remove'); rm.onclick = () => { dropFinished(e.slug); persist(); renderChips(); renderWall(); }; acts.append(rm); }
-  box.append(pair, info, acts);
-  return box;
-}
 // Every route saves the source file's own bytes: nothing is redrawn or re-encoded.
 function downloadBlob(blob, name) {
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   msg(`Saved ${name} to Downloads, at full quality.`);
 }
-async function saveArt(e, p, f) {
-  if (f) {   // a finished ChatGPT image kept on this phone
-    const blob = await idbDo('readonly', s => s.get(fkey(e.slug))).catch(() => null);
-    if (blob) downloadBlob(blob, `${slugify(e.name)}-finished${EXTS[f.type] || '.png'}`); else msg('That finished image is gone from this phone.', true);
-    return;
-  }
+async function saveArt(e, p) {
   if (p.lib) {   // the library's view copy; the full-size master stays on the PC
     const a = libArt(p.lib), u = a && await libUrl(a, 'v');
-    if (u) downloadBlob(await (await fetch(u)).blob(), `${slugify(e.name)}-${a.mode}.jpg`); else msg('That finished art has not loaded on this device.', true);
+    if (u) downloadBlob(await (await fetch(u)).blob(), `${slugify(e.name)}-art.jpg`); else msg('That finished art has not loaded on this device.', true);
     return;
   }
   if (p.src === 'scryfall') {   // Scryfall lets the page read the bytes, so it saves straight to Downloads with the card's name
@@ -1329,7 +1194,7 @@ function renderSel() {
   $('selgo').textContent = mq.length ? `Open next mtgpics art (${mq.length} left)` : `Download ${sel.size || ''}`.trim();
 }
 async function downloadSelected() {
-  const d = D(), done = d.done || {};
+  const d = D();
   if (mq.length) {   // one tab per tap: browsers block more than one pop-up per press
     const { e, p } = mq.shift(); window.open(p.url, '_blank', 'noopener');
     msg(`${e.name} opened in a new tab. Long-press it and choose Download image.${mq.length ? ` ${mq.length} left.` : ''}`);
@@ -1337,101 +1202,65 @@ async function downloadSelected() {
     renderWall(); return;
   }
   const jobs = d.entries.filter(e => sel.has(e.slug) && d.picks[e.slug]);
-  const direct = jobs.filter(e => done[e.slug] || d.picks[e.slug].src === 'scryfall');
+  const direct = jobs.filter(e => d.picks[e.slug].lib || d.picks[e.slug].src === 'scryfall');
   mq = jobs.filter(e => !direct.includes(e)).map(e => ({ e, p: d.picks[e.slug] }));
   $('selgo').disabled = true;
-  for (const e of direct) { await saveArt(e, done[e.slug] ? null : d.picks[e.slug], done[e.slug]); await sleep(400); }
+  for (const e of direct) { await saveArt(e, d.picks[e.slug]); await sleep(400); }
   msg(`Saved ${direct.length} to Downloads.` + (mq.length ? ` ${mq.length} ${mq.length === 1 ? 'is' : 'are'} mtgpics art, which this page cannot save by itself: press "Open next mtgpics art" once for each, then long-press the image and choose Download image.` : ''));
   if (!mq.length) sel.clear();
   renderWall();
 }
 
-// ---------- send to PC: one zip with the picks and the finished images ----------
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-function crc32(u8) { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
-function zip(files) {   // [{name, data: Uint8Array}] -> Blob; stored, no compression: images are compressed already
-  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
-  for (const f of files) {
-    const nm = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
-    const lh = new DataView(new ArrayBuffer(30));
-    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, n, 4], [22, n, 4], [26, nm.length, 2], [28, 0, 2]]
-      .forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
-    const ch = new DataView(new ArrayBuffer(46));
-    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, n, 4], [24, n, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
-      .forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
-    parts.push(lh, nm, f.data); central.push(ch, nm);
-    off += 30 + nm.length + n;
-  }
-  const size = central.reduce((s, x) => s + x.byteLength, 0), end = new DataView(new ArrayBuffer(22));
-  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]]
-    .forEach(([o, v, s]) => s === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
-  return new Blob([...parts, ...central, end], { type: 'application/zip' });
-}
-const EXTS = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
-async function sendToPc() {
-  const d = D(), data = exportData(), files = [];
-  msg('Packing the zip');
-  for (const c of data.cards) {
-    const f = (d.done || {})[c.slug]; if (!f || !c.pick) continue;
-    const blob = await idbDo('readonly', s => s.get(fkey(c.slug))); if (!blob) continue;
-    c.finished = `finished/${c.slug}${EXTS[f.type] || '.png'}`;
-    files.push({ name: c.finished, data: new Uint8Array(await blob.arrayBuffer()) });
-  }
-  files.unshift({ name: 'picks.json', data: new TextEncoder().encode(JSON.stringify(data, null, 1)) });
-  const file = new File([zip(files)], `${deck}-proxy.zip`, { type: 'application/zip' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} for the PC` }); msg(`Shared ${file.name}: ${files.length - 1} finished image${files.length === 2 ? "" : "s"}.`); return; } }
-  catch (err) { if (err && err.name === 'AbortError') { msg(''); return; } }
-  const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  msg(`Saved ${file.name} to Downloads, with ${files.length - 1} finished image${files.length === 2 ? "" : "s"}. Upload it to Google Drive, then drag it onto fetch-art.bat on the PC.`);
-}
-
-// ---------- export and import ----------
-function exportData() {
+// ---------- the work file: the one download for Claude (mtg-proxy-work/v3) ----------
+// The whole deck as it stands: every card with its pick, ticks and note. A card carries `review` while its decision
+// waits for the PC's answer: the art it is about, the frame in that art's own pixels (null: the box was not moved),
+// the note, and `again` when the art is final already (the PC then makes a new art and the old one stays). `step` is
+// where the page has the card; 'send' marks what is new in this file. The PC decides the jobs from the picks, the
+// decisions and its library (docs/pipeline-overhaul-plan.md, "What the PC does with a card").
+function workData() {
   const d = D();
-  // v2 (2026-12-11): the deck's mode, theme and dpi, and each card's own mode and sound effect, both resolved, so
-  // the PC scripts read them as they are. A recompose card's frame is unlocked and carries only its shape: the PC lays the art out.
-  return { schema: 'mtg-proxy-picks/v2', deck, ...setOf(d), theme: themeKey(d), basics: d.basics || [], list: d.list, exported: new Date().toLocaleString(),   // list: Import can build the deck on a device that lacks it
-    cards: d.entries.map(e => ({ slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, mode: modeOf(d, e), sfx: sfxOf(d, e), pick: d.picks[e.slug] || null, frame: frameOf(d, e), note: (d.notes || {})[e.slug] || '', ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])) })) };
+  return { schema: 'mtg-proxy-work/v3', deck, dpi: setOf(d).dpi, theme: d.theme || '', list: d.list, made: new Date().toISOString(),
+    globals: Object.fromEntries(Object.entries(store.globals).map(([s, g]) => [s, g.id])), themes: {},
+    cards: d.entries.map(e => { const a = rvOf(d, e), r = (d.rev || {})[e.slug];
+      return { slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, shape: ratioOf(e), step: stepOf(d, e),
+        ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])), note: (d.notes || {})[e.slug] || '', pick: d.picks[e.slug] || null,
+        ...(decided(d, e, a) ? { review: { id: a.id, frame: r.frame || null, note: r.note || '', ...(a.stage === 'final' ? { again: true } : {}) } } : {}) }; }) };
 }
-async function doExport() {
-  const d = D(); const open = d.entries.filter(e => !d.picks[e.slug]).length;
-  const text = JSON.stringify(exportData(), null, 1);
-  const file = new File([text], `${deck}-picks.json`, { type: 'application/json' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} picks` }); msg(open ? `Shared. ${open} cards still have no pick.` : 'Shared.'); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
-  const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  msg(open ? `Saved ${file.name}. ${open} cards still have no pick.` : `Saved ${file.name}.`);
+async function doWork() {
+  const d = D(), todo = d.entries.filter(e => stepOf(d, e) === 'send'), open = d.entries.filter(e => stepOf(d, e) === 'open').length;
+  const file = new File([JSON.stringify(workData(), null, 1)], `${deck}-work.json`, { type: 'application/json' });
+  let viaShare = false;
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${deck} work file` }); viaShare = true; } }
+  catch (err) { if (err && err.name === 'AbortError') return; }
+  if (!viaShare) { const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  // What this file carried: each of these cards is At Claude until the library answers.
+  for (const e of todo) (d.sent = d.sent || {})[e.slug] = { k: d.picks[e.slug].k, rev: ((d.rev || {})[e.slug] || {}).at || 0 };
+  persist(); renderChips(); renderWall();
+  msg(`${viaShare ? 'Shared' : 'Saved'} ${file.name}: ${todo.length ? `${plural(todo.length, 'card')} for Claude` : 'nothing new since the last file'}.${open ? ` ${plural(open, 'card')} still to pick.` : ''}`);
 }
+// Import: a deck's picks, ticks and notes from a work file, or from a picks file of before the one route. On a device
+// that lacks the deck, the file's decklist builds it.
 async function doImport(file) {
-  let data; try { data = JSON.parse(await file.text()); } catch { msg('That file is not a picks file.', true); return; }
-  if (data && data.schema === 'mtg-proxy-status/v1') { importStatus(data); return; }
-  if (!data || !/^mtg-proxy-picks\/v[12]$/.test(data.schema) || !Array.isArray(data.cards)) { msg('That file is not a picks file.', true); return; }
+  let data; try { data = JSON.parse(await file.text()); } catch { data = null; }
+  if (!data || !/^mtg-proxy-(picks\/v[12]|work\/v3)$/.test(data.schema) || !Array.isArray(data.cards)) { msg('That file is not a work file or a picks file.', true); return; }
   if (!store.decks[data.deck] && typeof data.list === 'string') { msg(`Building ${data.deck} from the file's decklist...`); try { await buildDeck(data.deck, data.list); } catch (err) { msg(`Could not build ${data.deck}: ${err.message}`, true); return; } }
   const d = store.decks[data.deck];
   if (!d) { msg(`Make the deck "${data.deck}" first (same name, same list), then import.`, true); return; }
-  let n = 0; for (const c of data.cards) if (c.pick && d.entries.some(e => e.slug === c.slug)) { d.picks[c.slug] = c.pick; n++; }
-  for (const c of data.cards) for (const f of FLAGS) if (c[f] && d.entries.some(e => e.slug === c.slug)) (d[f] = d[f] || {})[c.slug] = true;
-  for (const c of data.cards) if (c.frame && d.entries.some(e => e.slug === c.slug)) (d.frame = d.frame || {})[c.slug] = c.frame;
-  for (const c of data.cards) if (typeof c.note === 'string' && c.note && d.entries.some(e => e.slug === c.slug)) (d.notes = d.notes || {})[c.slug] = c.note;
-  if (data.schema.endsWith('v2')) {   // the deck's settings, and each card that differs from them
-    const MODES = ['framed', 'recompose'], dpi = Number(data.dpi);
-    d.set = { ...setOf(d), ...(MODES.includes(data.mode) ? { mode: data.mode } : {}), ...(typeof data.theme === 'string' ? { theme: data.theme.slice(0, 60) } : {}), ...(dpi >= 150 && dpi <= 2400 ? { dpi } : {}) };
-    for (const c of data.cards) {
-      const e = d.entries.find(x => x.slug === c.slug); if (!e) continue;
-      d.cmode = d.cmode || {}; d.sfx = d.sfx || {};
-      if (MODES.includes(c.mode) && c.mode !== d.set.mode) d.cmode[c.slug] = c.mode; else delete d.cmode[c.slug];
-      if (typeof c.sfx === 'boolean' && c.sfx !== autoSfx(e)) d.sfx[c.slug] = c.sfx ? 'on' : 'off'; else delete d.sfx[c.slug];
-    }
+  let n = 0;
+  for (const c of data.cards) {
+    if (!d.entries.some(e => e.slug === c.slug)) continue;
+    if (c.pick) { d.picks[c.slug] = c.pick; n++; }
+    for (const f of FLAGS) if (c[f]) (d[f] = d[f] || {})[c.slug] = true;
+    if (typeof c.note === 'string' && c.note) (d.notes = d.notes || {})[c.slug] = c.note;
   }
-  openDeck(data.deck); persist(); msg(`Imported ${n} picks.`);   // open first: persist stamps the open deck as changed, and sync sends only a stamped deck
+  const dpi = Number(data.dpi); if (dpi >= 150 && dpi <= 2400) d.set = { ...setOf(d), dpi };
+  openDeck(data.deck); persist(); msg(`Imported ${plural(n, 'pick')}.`);   // open first: persist stamps the open deck as changed, and sync sends only a stamped deck
 }
 
-// ---------- framing: the operator sets where the card's frame sits on the picked art ----------
-// A frame is { k: pick key, r: shape, x, y, w, lock } in the art's own pixels. It may hang off the art: only the
-// part that hangs off is generated; a frame inside the art is a plain crop. The zones are the ones
-// scripts/card_zones.py measured on finished Proxyshop cards (fractions of the card's height).
-const RATIOS = { std: [5 / 7, '5:7 card'], tall: [5 / 12, 'Tall 5:12: Saga, Class, Case'], wide: [2.9, 'Wide 2.9:1: Battle, Room'] };
+// ---------- the frame tool: in Review the operator moves the card's frame over the candidate ----------
+// The box is { x, y, w } in the art's own pixels, in the card's shape. Inside the art it is a plain crop; where it
+// hangs off, ChatGPT paints the empty part. The zones are the ones scripts/card_zones.py measured on finished
+// Proxyshop cards (fractions of the card's height).
 const rulesChars = t => t.replace(/ ?\([^)]*\)/g, '').replace(/\{[^}]+\}/g, '@').trim().length;   // no reminder text; a mana symbol is one character
 // Proxyshop sizes the text box by its lines of rules text: up to 4 Short, 5 Medium, 6 Normal, more Tall. 37 characters a
 // line, each paragraph on its own lines, fitted 2026-12-13 on 92 dinos and Xenagos renders: 86 exact, the other 6 one step off.
@@ -1467,11 +1296,9 @@ function frameSVG({ top, textless, legend, pt, dfc }) {
   s.push(label(0.5, 0.982, 'Cut line', 'middle'));
   return s.join('');
 }
-function frameOf(d, e) { const p = d.picks[e.slug], f = (d.frame || {})[e.slug]; return p && f && f.k === p.k && RATIOS[f.r] ? f : null; }
-function overhang(f, p) { const h = f.w / RATIOS[f.r][0]; return { left: Math.max(0, -f.x), top: Math.max(0, -f.y), right: Math.max(0, f.x + f.w - p.w), bottom: Math.max(0, f.y + h - p.h) }; }
-function hangs(f, p) { return Object.values(overhang(f, p)).some(v => v >= 1); }
-function needsFrame(d, e) { const p = d.picks[e.slug], f = frameOf(d, e); return Boolean(p && p.w && !p.lib && !isRec(d, e) && !(d.done || {})[e.slug] && !(f && f.lock)); }   // card-shape art too: the operator checks every frame (2026-12-09)
-let fr = null, frTimer = null;   // the frame being edited: { e, p, iw, ih, r, x, y, w, lock, s, ox, oy }
+// The stage: { e, p (the art it shows, as a pick), a (the art in Review, or the candidate at Claude; else null), key, iw, ih,
+// r, x, y, w, lock, rv (the Review screen: the box moves), s, ox, oy }.
+let fr = null, frTimer = null;
 const frH = () => fr.w / RATIOS[fr.r][0];
 const ratioOf = e => /Saga|Class|Case/.test(e.type) ? 'tall' : /Battle|Room/.test(e.type) ? 'wide' : 'std';
 // The whole art inside the box, its middle at `mid` (a fraction of the box height) as far as the art stays inside.
@@ -1480,22 +1307,16 @@ function wholeBox(iw, ih, r, mid = 0.5, gap = 1) {
   const R = RATIOS[r][0], w = Math.max(iw / ih > R ? iw : ih * R, ih / gap * R), h = w / R;
   return { w, x: (iw - w) / 2, y: Math.min(0, Math.max(ih - h, ih / 2 - mid * h)) };
 }
-// The gap between the title bar's bottom and this card's type line, as fractions of the 5:7 box.
-const bandOf = (d, e) => [(TITLE_BOTTOM - ART_T) / ART_H, (cardTextTop(d, e) - ART_T) / ART_H];
-// The rule (operator, 2026-12-09): art wider than 1.1 to 1 (normal and extended) sits whole in the gap, centred,
-// shrunk until it fits; full art (taller, or near card shape) sits whole and centred on the card. Tall and wide
-// frames (Saga, Battle) centre on the card.
-function ruleBox(d, e, p, r) {
-  if (r !== 'std' || p.w / p.h < 1.1) return wholeBox(p.w, p.h, r);
-  const [t, b] = bandOf(d, e);
-  return wholeBox(p.w, p.h, r, (t + b) / 2, b - t);
-}
 console.assert((() => {
   const a = wholeBox(1000, 700, 'std'), b = wholeBox(1000, 700, 'std', 0.3), g = wholeBox(1000, 800, 'std', 0.4, 0.5);
   const gh = g.w / (5 / 7), top = -g.y / gh, bot = (800 - g.y) / gh;
   return a.w === 1000 && Math.round(a.y) === -350 && Math.round(b.y) === -70 && Math.abs(bot - top - 0.5) < 1e-9 && Math.abs((top + bot) / 2 - 0.4) < 1e-9 && g.x < 0;
 })(), 'wholeBox');
-function frDefault() { const R = RATIOS[fr.r][0]; fr.w = fr.iw / fr.ih > R ? fr.ih * R : fr.iw; fr.x = (fr.iw - fr.w) / 2; fr.y = (fr.ih - frH()) / 2; }   // the largest crop, centred
+// The box a card opens with in Review: the largest one of the card's shape inside the art, centred. On art that has the
+// card's shape it is the whole image. A box still there (frMoved false) means the operator changed no framing.
+const baseBox = (iw, ih, r) => { const R = RATIOS[r][0], w = iw / ih > R ? ih * R : iw; return { x: (iw - w) / 2, y: (ih - w / R) / 2, w }; };
+function frDefault() { Object.assign(fr, baseBox(fr.iw, fr.ih, fr.r)); }
+function frMoved() { const b = baseBox(fr.iw, fr.ih, fr.r); return ['x', 'y', 'w'].some(k => Math.abs(fr[k] - b[k]) >= 1); }
 function frFit() {   // scale the view so the whole art and the whole box show
   const st = $('fstage'), h = frH();
   const x0 = Math.min(0, fr.x), y0 = Math.min(0, fr.y), x1 = Math.max(fr.iw, fr.x + fr.w), y1 = Math.max(fr.ih, fr.y + h);
@@ -1504,79 +1325,76 @@ function frFit() {   // scale the view so the whole art and the whole box show
   frDraw();
 }
 function frDraw() {
-  const h = frH(), px = v => v + 'px', d = D();
-  defBox();
+  const h = frH(), px = v => v + 'px', d = D(), e = fr.e;
   Object.assign($('fimg').style, { left: px(fr.ox), top: px(fr.oy), width: px(fr.iw * fr.s), height: px(fr.ih * fr.s) });
   Object.assign($('fbox').style, { left: px(fr.ox + fr.x * fr.s), top: px(fr.oy + fr.y * fr.s), width: px(fr.w * fr.s), height: px(h * fr.s) });
   $('fbox').classList.toggle('locked', fr.lock); $('fbox').classList.toggle('std', fr.r === 'std');
   const on = { l: Math.abs(fr.x) < 1, r: Math.abs(fr.x + fr.w - fr.iw) < 1, t: Math.abs(fr.y) < 1, b: Math.abs(fr.y + h - fr.ih) < 1 };   // edges on the art's edges; 1 art px covers the whole-pixel rounding of a saved frame
   for (const k in on) $('fbox').classList.toggle('on-' + k, on[k]);
-  const ov = (fr.rec || $('fover').checked) && fr.r === 'std'; $('fov').hidden = !ov;
+  const ov = (fr.lock || $('fover').checked) && fr.r === 'std'; $('fov').hidden = !ov;
   if (ov) {
-    const e = fr.e, tl = !!(d.textless || {})[e.slug];
+    const tl = !!(d.textless || {})[e.slug];
     $('fov').innerHTML = frameSVG({ top: cardTextTop(d, e), textless: tl, legend: /Legendary/.test(e.type),
       pt: /Creature|Vehicle/.test(e.type), dfc: Boolean(e.back_of || d.entries.some(x => x.back_of === e.name)) });
   }
-  // Facts as tags: [text, class]. ok green, gpt orange (ChatGPT paints), up blue (the PC upscales), bad red.
+  // Facts as tags: [text, class]. ok green, gpt orange (ChatGPT paints), up blue (the PC's work), bad red.
   const facts = list => $('ffacts').replaceChildren(...list.filter(Boolean).map(([t, c, tip]) => { const x = el('span', 'fact' + (c ? ' ' + c : ''), t); if (tip) x.title = tip; return x; }));
-  const art = [`${fr.p.set} ${fr.p.num}`];
-  pvDraw();   /* every mode: framed, recompose and finished library art */
-  if (fr.p.lib) {   // finished art from the library: nothing to set here, the facts say what is left
-    const a = libArt(fr.p.lib), u = planOf(d, fr.e);
-    facts([art, ['Finished art, no ChatGPT', 'ok'], a ? [a.mode === 'recompose' ? 'Recompose' : 'Framed'] : null, a ? [a.theme || 'Neutral'] : null,
-      [`${fr.p.w} x ${fr.p.h} px`], [`${Math.round(fr.p.h / 3.5)} DPI`, u.model ? 'up' : 'ok'], u.model ? [`PC upscales: ${planText(u)}`, u.short ? 'bad' : 'up'] : ['Ready as it is', 'ok']]);
+  const art = [[fr.p.set, fr.p.num].filter(Boolean).join(' ') || 'Art'], size = [`${fr.p.w} x ${fr.p.h} px`], dpi = setOf(d).dpi;
+  pvDraw();
+  if (fr.rv) {   // Review: what Continue will ask of the PC
+    const note = $('rnote').value.trim(), moved = frMoved(), u = upPlan(h, dpi), left = d.entries.filter(x => stepOf(d, x) === 'review').length;
+    const sides = moved ? Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.round(v)} px`) : [];
+    facts([[fr.a.stage === 'final' ? 'Review again' : `Round ${fr.a.round}`], [MADE[fr.a.made] || fr.a.made],
+      note ? ['Note: Claude has it changed', 'gpt'] : null,
+      sides.length ? [`ChatGPT paints ${sides.length === 1 ? sides[0] : sides.length + ' sides'}`, 'gpt', sides.join(', ')] : moved ? ['Crop only, no ChatGPT', 'ok'] : note ? null : ['Good as it is', 'ok'],
+      !note && !sides.length ? [`PC: ${planText(u)}`, u.short ? 'bad' : 'up'] : null,
+      left ? [`${left} in Review`] : null]);
     return;
   }
-  if (fr.rec) {
-    const T = promptOf(d, fr.e), u = planOf(d, fr.e), th = themeOf(d, fr.e);
-    facts([art, ['ChatGPT redraws the whole art', 'gpt'], [th ? `Theme: ${setOf(d).theme}` : 'Neutral, no theme'], th && !T ? ['Theme prompt: on the PC only'] : null,
-      fr.r !== 'std' ? ['Tall or wide: PC batch only', 'gpt', 'The PC batch asks ChatGPT for this shape. Copy message on the phone makes a 5:7 card.'] : null,
-      [`Sound effect: ${sfxOf(d, fr.e) ? 'yes' : 'no'}`], [`Then ${planText(u)}`, u.short ? 'bad' : 'up']]);
+  if (fr.a) { facts([art, ['At Claude', 'gpt'], ['Your decision is in the work file'], size]); return; }
+  if (fr.p.lib) {   // finished art
+    const x = libArt(fr.p.lib);
+    facts([art, ['Final art', 'ok'], x ? [MADE[x.made] || x.made] : null, x ? [x.theme || 'Generic'] : null, x && globalOf(e) === x ? ['Global', 'ok'] : null,
+      size, [`${Math.round(fr.p.h / 3.5)} DPI`, fr.p.h >= dpi * 3.5 ? 'ok' : 'up']]);
     return;
   }
-  const W = Math.round(fr.w), sides = Object.entries(overhang(fr, fr.p)).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.round(v)} px`);
-  const std = fr.r === 'std', left = d.entries.filter(e => needsFrame(d, e)).length;
-  // ponytail: DPI, lanes and the upscale plan assume the 5:7 card; a tall or wide frame fills only part of its card, so no figure is given
-  facts([art,
-    sides.length ? [`ChatGPT paints ${sides.length === 1 ? sides[0] : sides.length + ' sides'}`, 'gpt', sides.join(', ')] : ['Crop only, no ChatGPT', 'ok'],
-    sides.length && !std ? ['ChatGPT cannot make this shape yet', 'bad'] : null,
-    [`${W} x ${Math.round(h)} px`],
-    !std ? ['No DPI figure for this shape'] : [`${Math.round(W / 2.5)} DPI`, W >= readyW(d) ? 'ok' : 'up'],
-    std && !sides.length ? (W >= readyW(d) ? ['Ready as it is', 'ok'] : [`PC upscales: ${planText(upPlan(h, setOf(d).dpi))}`, 'up']) : null,
-    left ? [`${left} left to frame`] : null]);
+  const s = stepOf(d, e);   // a picked printing, on its way to Claude
+  facts([art, fr.r === 'std' && fits(fr.p) ? ['Card shape: to Review as it is', 'ok'] : ["ChatGPT redraws it in the card's shape", 'gpt'], size,
+    [s === 'claude' ? 'At Claude' : 'To send: in the next work file', s === 'claude' ? 'gpt' : 'up']]);
 }
-// ---------- defaults: one card's art and frame, for every deck ----------
-const defOf = slug => { const x = store.defaults[slug]; return x && !x.off ? x : null; };
-// Ticked when this deck's card holds exactly the default: the same art, frame and Textless.
-function defBox() {
-  const d = D(), p = d.picks[cur.slug], x = defOf(cur.slug), f = { r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.lock };   // the box on screen: the saved one lags half a second
-  $('sdef').checked = Boolean(x && p && x.pick.k === p.k && !!x.textless === !!(d.textless || {})[cur.slug]
-    && (fr.rec ? !x.frame : x.frame && ['r', 'x', 'y', 'w', 'lock'].every(k => x.frame[k] === f[k])));
+// Review only: the box and the note are the card's decision in the making. `at` stays 0 until Continue locks it in.
+function frSave() {
+  clearTimeout(frTimer); frTimer = null;
+  if (!fr || !fr.rv) return;
+  const d = D();
+  (d.rev = d.rev || {})[fr.e.slug] = { id: fr.a.id, frame: frMoved() ? { x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), h: Math.round(frH()) } : null,
+    note: $('rnote').value.trim(), at: 0, ...(d.picks[fr.e.slug].lib ? { again: true } : {}) };
+  persist();
 }
-// A deck's cards with no pick take their default. Returns how many did.
-// force (the menu's "Use Global art"): a card that has a Global takes it even over its own pick, unless it holds it already.
-function applyDefaults(d, force) {
-  let n = 0;
-  for (const e of d.entries) {
-    const x = defOf(e.slug), p = d.picks[e.slug]; if (!x || (p && !force)) continue;
-    if (p && p.k === x.pick.k && !!p.lib === !!x.pick.lib) continue;
-    if (p && force && d === D()) dropFinished(e.slug);   // a finished image made from the old pick
-    if (force) { delete (d.frame || {})[e.slug]; delete (d.textless || {})[e.slug]; }
-    const a = x.pick.lib && libArt(x.pick.lib);   // a library art: taken as it is, with its mode; it waits until the index has loaded
-    const o = x.pick.lib ? a && x.pick : e.opts.find(o => o.k === x.pick.k || (o.alts || []).includes(x.pick.k)); if (!o) continue;
-    d.picks[e.slug] = { ...x.pick, k: o.k, ...(o.mp ? { set: o.set, num: o.num, artist: o.artist } : {}), ...(a ? { w: a.w, h: a.h } : {}) };
-    if (a) { d.cmode = d.cmode || {}; if (a.mode !== setOf(d).mode) d.cmode[e.slug] = a.mode; else delete d.cmode[e.slug]; }
-    if (x.frame) (d.frame = d.frame || {})[e.slug] = { ...x.frame, k: o.k };
-    if (x.textless) (d.textless = d.textless || {})[e.slug] = true;
-    n++;
+// Continue (1) locks the card's decision in and opens the next card in Review; after the last one comes the summary with
+// the download. Back (-1) opens the card before this one that is in Review or whose decision no work file holds yet.
+function rvNext(dir) {
+  const d = D(), i = d.entries.indexOf(cur);
+  if (dir > 0) {
+    frSave();
+    const r = d.rev[cur.slug];
+    if (r.again && r.id === d.picks[cur.slug].lib && !r.frame && !r.note) delete d.rev[cur.slug];   // Review again with nothing to change: the card stays Final
+    else r.at = Date.now();
+    persist();
   }
-  return n;
+  const open = e => { const s = stepOf(d, e); return s === 'review' || (dir < 0 && s === 'send' && Boolean(rvOf(d, e))); };
+  const next = (dir > 0 ? [...d.entries.slice(i + 1), ...d.entries.slice(0, i)] : d.entries.slice(0, i).reverse()).find(open);
+  if (next) openSheet(next);
+  else if (dir < 0) msg('No card before this one is in Review.');
+  else { closeSheet(); rvSummary(); }
 }
-console.assert((() => { const keep = store.defaults; store.defaults = { a: { pick: { k: 'x/2', w: 9 }, frame: { k: 'x/2', r: 'std', x: 1, y: 2, w: 5, lock: true }, at: 1 }, b: { off: true, at: 1 } };
-  const d = { entries: [{ slug: 'a', opts: [{ k: 'x/1', alts: ['x/2'] }] }, { slug: 'b', opts: [] }, { slug: 'c', opts: [] }], picks: {} };
-  const n = applyDefaults(d), m = applyDefaults(d); store.defaults = keep;
-  return n === 1 && m === 0 && d.picks.a.k === 'x/1' && d.frame.a.k === 'x/1' && d.frame.a.lock && !d.picks.b; })(), 'applyDefaults');
-function frSave() { clearTimeout(frTimer); frTimer = null; /* a recompose card keeps its shape in an unlocked whole-art frame */ const d = D(); (d.frame = d.frame || {})[fr.e.slug] = { k: fr.p.k, r: fr.r, x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.w), lock: fr.rec ? false : fr.lock }; persist(); }
+async function rvSummary() {
+  const d = D(), n = { good: 0, crop: 0, fill: 0, edit: 0 };
+  for (const e of d.entries) { const a = rvOf(d, e); if (stepOf(d, e) === 'send' && decided(d, e, a)) n[askOf(d.rev[e.slug], a)]++; }
+  if (!(n.good + n.crop + n.fill + n.edit)) return;
+  const parts = [n.good ? `${n.good} good as ${n.good === 1 ? 'it is' : 'they are'}` : '', n.crop ? plural(n.crop, 'crop') : '', n.fill + n.edit ? `${n.fill + n.edit} back to ChatGPT` : ''].filter(Boolean);
+  if (await ask(`No card is left in Review. Decided: ${parts.join(', ')}. Download the work file for Claude now?`)) doWork();
+}
 function frSaveSoon() { clearTimeout(frTimer); frTimer = setTimeout(frSave, 500); }
 // Snap after a drag: each axis moves the box onto the art's matching edge (left to left, right to right, top to top,
 // bottom to bottom) when one is within SNAP screen pixels. Both axes in reach is a corner: it snaps on both at once.
@@ -1608,38 +1426,33 @@ function frZoom(m) {
   else { const k = w / fr.w; fr.x = ax + (fr.x - ax) * k; fr.y = ay + (fr.y - ay) * k; fr.w = w; }
   frFit(); frSaveSoon();
 }
-// The frame panel sits in the card sheet under the arts and always shows the picked art. Picking another art keeps
-// the frame where it was (scaled to the new art's size); see pick().
+// The stage sits at the top of the card sheet. In Review it shows the candidate with the box free to move; otherwise
+// the card's art, whole, in a locked box under the card overlay.
 function showFrame() {
-  const d = D(), e = cur, p = e && d.picks[e.slug];
-  $('sheet').classList.toggle('haspick', Boolean(p && p.w));
+  const d = D(), e = cur, p = e && d.picks[e.slug], s = e && stepOf(d, e), a = p ? rvOf(d, e) : null;
+  const rv = Boolean(a && (s === 'review' || s === 'send'));   // the Review screen: a candidate with no decision, or a decision no work file holds yet
+  $('sheet').classList.toggle('haspick', Boolean(p && p.w)); $('sheet').classList.toggle('rv', rv);
+  $('rback').hidden = !rv; $('ragain').hidden = !(s === 'final' && libArt(p.lib)); $('fnext').textContent = rv ? 'Continue' : 'Next card';
   if (!p || !p.w) { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; return; }
-  const rec = isRec(d, e) || Boolean(p.lib);   // a library art is finished: it sits whole under the overlay, like a recompose card
-  if (fr && fr.e === e && fr.p.k === p.k && !!fr.rec === rec) { fr.p = p; frDraw(); return; }
+  const sp = a ? libPick(a) : p, key = `${sp.k}|${rv}`;   // what the stage shows: the candidate while one is out, else the card's art
+  if (fr && fr.e === e && fr.key === key) { fr.p = sp; frDraw(); return; }
   if (fr && frTimer) frSave();
-  const o = e.opts.find(x => x.k === p.k) || (p.lib && e.opts.find(x => x.set === p.set && String(x.num) === String(p.num))), f = frameOf(d, e);
-  // Recompose: nothing to set. The art sits whole in a locked 5:7 box, under the card overlay, as a guide.
-  const rr = f ? f.r : ratioOf(e);   /* a recompose card keeps only its shape: ChatGPT composes the picture (gpt_batch.py recompose_card) */
-  fr = rec ? { e, p, iw: p.w, ih: p.h, r: rr, lock: true, rec: true, ...wholeBox(p.w, p.h, rr) }
-    : { e, p, iw: p.w, ih: p.h, r: ratioOf(e), lock: false, ...(f || {}) };
-  if (!f && !rec) frDefault();
-  $('frame').classList.toggle('rec', rec);
-  $('ftitle').textContent = p.lib ? `Finished ${isRec(d, e) ? 'recompose' : 'framed'} art, ${Math.round(p.h / 3.5)} DPI` : `${rec ? 'Recompose' : 'Frame on'} ${p.set} ${p.num}`;
-  if (p.lib) $('fimg').removeAttribute('src');   // no flash of the last card's art while the copy loads
-  picSrc($('fimg'), p, 'v');
-  { const c = o || e.opts.find(x => x.id); /* a finished art whose printing is not in the list still shows the real card */ $('fcard').src = c ? `https://cards.scryfall.io/normal/${c.back ? 'back' : 'front'}/${c.id[0]}/${c.id[1]}/${c.id}.jpg` : ''; }
-  $('fratio').value = fr.r; $('flock').checked = fr.lock;
+  const art = a || (p.lib && libArt(p.lib)) || null, r = art && RATIOS[art.shape] ? art.shape : ratioOf(e), rec = (d.rev || {})[e.slug], f = a && rec && rec.id === a.id ? rec : null;
+  fr = { e, p: sp, a, key, iw: sp.w, ih: sp.h, r, rv, lock: !rv, ...(a ? (f && f.frame ? { x: f.frame.x, y: f.frame.y, w: f.frame.w } : baseBox(sp.w, sp.h, r)) : wholeBox(sp.w, sp.h, r)) };
+  $('rnote').value = f ? f.note || '' : '';
+  $('ffacts').replaceChildren();   /* the last card's facts go at once: the new ones come with the first draw */
+  $('frame').classList.toggle('rec', !rv);
+  $('ftitle').textContent = rv ? 'Review' : a ? 'At Claude' : p.lib ? `Final art, ${Math.round(p.h / 3.5)} DPI` : `${p.set} ${p.num}`;
+  if (sp.lib) $('fimg').removeAttribute('src');   // no flash of the last card's art while the copy loads
+  picSrc($('fimg'), sp, 'v');
+  { const c = e.opts.find(x => x.k === p.k) || e.opts.find(x => x.set === sp.set && String(x.num) === String(sp.num)) || e.opts.find(x => x.id);   /* a finished art whose printing is not in the list still shows the real card */
+    $('fcard').src = c ? `https://cards.scryfall.io/normal/${c.back ? 'back' : 'front'}/${c.id[0]}/${c.id[1]}/${c.id}.jpg` : ''; }
   $('frame').hidden = false;
   requestAnimationFrame(frFit);
-  if (e.lines == null) {   // a deck built before the page kept each card's text lines
+  if (e.lines == null && sp.set) {   // a deck built before the page kept each card's text lines
     const want = fr;
-    sf(`${API}/cards/${p.set.toLowerCase()}/${p.num}`).then(c => { const face = (c.card_faces || [])[e.face] || c; { const t = face.oracle_text == null ? c.oracle_text || '' : face.oracle_text; e.chars = rulesChars(t); e.lines = rulesLines(t); } if (fr === want) frDraw(); }).catch(() => {});
+    sf(`${API}/cards/${sp.set.toLowerCase()}/${sp.num}`).then(c => { const face = (c.card_faces || [])[e.face] || c; { const t = face.oracle_text == null ? c.oracle_text || '' : face.oracle_text; e.chars = rulesChars(t); e.lines = rulesLines(t); } if (fr === want) frDraw(); }).catch(() => {});
   }
-}
-function frameButton() {   // the header's jump to the frame panel: hidden until there is a pick, "Framed" once locked
-  if (!cur) return;
-  const d = D(), p = d.picks[cur.slug], f = frameOf(d, cur);
-  $('sframe').hidden = true;   // the workspace is at the top of the sheet now: nothing to jump to
 }
 function closeFrame() { if (fr && frTimer) frSave(); fr = null; $('frame').hidden = true; }
 
@@ -1776,8 +1589,6 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   };
   hold($('fin'), () => frZoom(1 / 1.03));
   hold($('fout'), () => frZoom(1.03));
-  for (const [k, [, label]] of Object.entries(RATIOS)) { const o = el('option', '', label); o.value = k; $('fratio').append(o); }
-  $('fratio').onchange = ev => { if (fr.lock && !fr.rec) { ev.target.value = fr.r; return; } fr.r = ev.target.value; if (fr.rec) Object.assign(fr, wholeBox(fr.iw, fr.ih, fr.r)); else frDefault(); frFit(); frSave(); };
   $('fcardbtn').onclick = () => { $('cardzimg').src = $('fcard').src; $('cardz').showModal(); };
   $('cardz').onclick = () => $('cardz').close();   // a tap anywhere closes it
   $('freset').onclick = () => { if (fr.lock) return; frDefault(); frFit(); frSave(); };
@@ -1799,13 +1610,6 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
   };
   $('fstage').onpointerup = $('fstage').onpointercancel = () => { if (!drag) return; drag = null; frFit(); frSaveSoon(); };
   $('fstage').addEventListener('wheel', ev => { if (!fr || fr.lock) return; ev.preventDefault(); frZoom(ev.deltaY < 0 ? 1 / 1.02 : 1.02); }, { passive: false });
-  // Whole art, then slide the box so the art's middle sits midway between the title bar and this card's text box.
-  // The whole art always stays inside the box, so art taller than the gap stays as close to centred as it can.
-  $('fband').onclick = () => {
-    if (fr.lock) return;
-    Object.assign(fr, ruleBox(D(), fr.e, fr.p, fr.r));
-    frFit(); frSave();
-  };
   // Nudge: 2 screen pixels a tap, repeating while held; with Snap ticked it snaps the way it moved.
   for (const [id, dx, dy] of [['fnu', 0, -1], ['fnd', 0, 1], ['fnl', -1, 0], ['fnr', 1, 0]]) hold($(id), () => {
     if (!fr || fr.lock) return;
@@ -1813,9 +1617,9 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
     if ($('fsnap').checked) frSnap(dx, dy);
     frDraw(); frSaveSoon();
   });
-  // PC keys: arrows move the box (Shift for big steps), + and - resize, Enter locks and goes to the next card.
+  // PC keys: arrows move the box (Shift for big steps), + and - resize, Enter is Continue (or Next card).
   $('frame').addEventListener('keydown', ev => {
-    if (!fr || /SELECT|INPUT|BUTTON/.test(ev.target.tagName) && ev.key === 'Enter') return;
+    if (!fr || ev.target.tagName === 'TEXTAREA' || /SELECT|INPUT|BUTTON/.test(ev.target.tagName) && ev.key === 'Enter') return;
     const k = ev.key, step = (ev.shiftKey ? 60 : 8) / fr.s, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (mv) { ev.preventDefault(); if (fr.lock) return; fr.x += mv[0] * step; fr.y += mv[1] * step; if ($('fsnap').checked) frSnap(mv[0], mv[1]); frDraw(); frSaveSoon(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); frZoom(1 / 1.04); }
@@ -1823,41 +1627,45 @@ const toFrame = () => requestAnimationFrame(() => $('frame').scrollIntoView({ be
     else if (k === 'Enter') { ev.preventDefault(); $('fnext').click(); }
   });
   $('fover').onchange = frDraw;
-  $('flock').onchange = ev => { fr.lock = ev.target.checked; frSave(); frDraw(); frameButton(); };
-  $('fnext').onclick = () => {   // lock, then the next card that still needs a pick or a frame
-    const d = D(), i = d.entries.indexOf(cur);
-    if (fr && !fr.rec) { fr.lock = true; frSave(); }
-    const next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => !(d.skip || {})[e.slug] && (!d.picks[e.slug] || needsFrame(d, e)));
-    if (next) { openSheet(next); if (d.picks[next.slug]) toFrame(); } else { closeSheet(); msg('Every card has a pick, and every one that needs a frame has one.'); }
+  $('rnote').oninput = () => { frSaveSoon(); frDraw(); };
+  $('fnext').onclick = () => {   // Review: Continue. Otherwise the next card that still needs its art picked.
+    if (fr && fr.rv) { rvNext(1); return; }
+    const d = D(), i = d.entries.indexOf(cur), next = [...d.entries.slice(i + 1), ...d.entries.slice(0, i)].find(e => stepOf(d, e) === 'open');
+    if (next) openSheet(next); else { closeSheet(); msg('Every card has its art picked.'); }
   };
-  $('sframe').onclick = toFrame;
+  $('rback').onclick = () => rvNext(-1);
+  // Review again: the card's finished art opens in Review. Continue with no change leaves the card as it is.
+  $('ragain').onclick = () => { const d = D(), p = d.picks[cur.slug]; if (!p || !p.lib) return; (d.rev = d.rev || {})[cur.slug] = { id: p.lib, frame: null, note: '', at: 0, again: true }; persist(); showFrame(); toFrame(); };
   window.addEventListener('resize', () => { if (fr) frFit(); });
 }
 
 // ---------- sync: decks, picks and ticks in one secret gist, so the phone and the PC share every deck ----------
 // Each deck carries `updated`; the newer copy wins whole. ponytail: two devices editing the same deck inside the
 // same couple of seconds lose the older edit; merge per card if that ever happens.
-const SYNC_KEY = 'mtgpp:sync', GIST_FILE = 'mtg-proxy-picker.json';
+// The file is mtg-proxy-picker-2.json since the one route. A copy of the page from before it knows only OLD_FILE in
+// the same gist, so it cannot drop the new records; this page reads OLD_FILE once, to start the new file from it.
+const SYNC_KEY = 'mtgpp:sync', GIST_FILE = 'mtg-proxy-picker-2.json', OLD_FILE = 'mtg-proxy-picker.json';
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch {}
 let syncState = 'Sync on', syncing = false, syncAgain = false, syncTimer = null;
 const saveSync = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {} };
-const shared = d => ({ list: d.list, picks: d.picks, updated: d.updated || 0, ...Object.fromEntries(SHARED.map(f => [f, d[f] || {}])) });
+const LOCAL_ONLY = [...BUILT.filter(k => k !== 'list'), 'done'];   // what each device builds or keeps for itself
+const shared = d => ({ ...Object.fromEntries(Object.entries(d).filter(([k]) => !LOCAL_ONLY.includes(k))), updated: d.updated || 0 });
 async function gh(path, opts = {}) {
   const r = await fetch('https://api.github.com' + path, { ...opts, cache: 'no-store',
     headers: { Authorization: `Bearer ${sync.token}`, Accept: 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
   if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token' : `GitHub answered ${r.status}`);
   return r.json();
 }
-async function pullGist() {
+async function pullGist() {   // -> [the shared file's content, true when the new file is not in the gist yet]
   if (!sync.gist) {   // first sync on any device: find the gist, or make it
-    const g = (await gh('/gists?per_page=100')).find(x => x.files[GIST_FILE]);
+    const g = (await gh('/gists?per_page=100')).find(x => x.files[GIST_FILE] || x.files[OLD_FILE]);
     sync.gist = g ? g.id : (await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Proxy Art Picker decks', public: false,
       files: { [GIST_FILE]: { content: '{"decks":{},"gone":{}}' } } }) })).id;
     saveSync();
   }
-  const f = (await gh(`/gists/${sync.gist}`)).files[GIST_FILE];
-  const r = JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content);
-  return { ...r, decks: r.decks || {}, gone: r.gone || {}, defaults: r.defaults || {} };
+  const files = (await gh(`/gists/${sync.gist}`)).files, f = files[GIST_FILE] || files[OLD_FILE];
+  const r = f ? JSON.parse(f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content) : {};
+  return [{ ...r, decks: r.decks || {}, gone: r.gone || {}, globals: { ...oldGlobals(r.defaults), ...(r.globals || {}) } }, !files[GIST_FILE]];
 }
 function syncSoon() { if (sync.token) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2000); } }
 async function syncNow() {
@@ -1865,11 +1673,11 @@ async function syncNow() {
   if (syncing) { syncAgain = true; return; }
   syncing = true; syncState = 'Syncing'; renderChips();
   try {
-    const r = await pullGist();
-    let push = false;
-    for (const k of new Set([...Object.keys(r.defaults), ...Object.keys(store.defaults)])) {
-      const L = store.defaults[k], R = r.defaults[k];
-      if (R && (!L || R.at > L.at)) store.defaults[k] = R; else if (L && (!R || L.at > R.at)) { r.defaults[k] = L; push = true; }
+    const [r, fresh] = await pullGist();
+    let push = fresh;
+    for (const k of new Set([...Object.keys(r.globals), ...Object.keys(store.globals)])) {   // each card's Global: the newer choice wins
+      const L = store.globals[k], R = r.globals[k];
+      if (R && (!L || R.at > L.at)) store.globals[k] = R; else if (L && (!R || L.at > R.at)) { r.globals[k] = L; push = true; }
     }
     for (const n of new Set([...Object.keys(r.decks), ...Object.keys(store.decks), ...Object.keys(r.gone), ...Object.keys(store.gone)])) {
       const L = store.decks[n], R = r.decks[n], gone = Math.max(store.gone[n] || 0, r.gone[n] || 0);
@@ -1882,7 +1690,7 @@ async function syncNow() {
       if (R && (!L || R.updated > (L.updated || 0))) {   // newer elsewhere: take it
         quiet = true;
         try { if (!L || L.list !== R.list) await buildDeck(n, R.list, true); } finally { quiet = false; }
-        Object.assign(store.decks[n], { picks: R.picks, updated: R.updated }, Object.fromEntries(SHARED.map(f => [f, R[f] || {}])));
+        { const T = store.decks[n]; for (const k of Object.keys(T)) if (!LOCAL_ONLY.includes(k)) delete T[k]; Object.assign(T, R); }   // the newer copy wins whole
         if (recredit(store.decks[n])) { store.decks[n].updated++; syncAgain = true; }   // a device not refreshed yet sent the old credit
       } else if (L && (!R || (L.updated || 0) > R.updated)) { r.decks[n] = shared(L); push = true; }   // newer here: send it
     }
@@ -1896,7 +1704,7 @@ async function syncNow() {
     syncing = false;
     if (!deck || !store.decks[deck]) { const f = Object.keys(store.decks)[0]; if (f) openDeck(f); else { deck = null; $('tools').hidden = true; } }
     if (!cur) { renderChips(); renderWall(); }
-    takeFinished();
+    settle();
     if (syncAgain) { syncAgain = false; syncSoon(); }
   }
 }
@@ -1917,32 +1725,15 @@ $('sfind').oninput = () => { shown = PAGE; rerender(); };
 $('sdone').onclick = closeSheet;
 let noteTimer = null;   // the note is kept at once; the save to storage and sync waits half a second after the last key
 $('snote').oninput = ev => { const d = D(), v = ev.target.value; d.notes = d.notes || {}; if (v.trim()) d.notes[cur.slug] = v; else delete d.notes[cur.slug]; clearTimeout(noteTimer); noteTimer = setTimeout(persist, 500); };
-$('sdef').onchange = ev => {
-  const d = D(), p = d.picks[cur.slug];
-  if (!p) { ev.target.checked = false; return; }
-  if (ev.target.checked) {
-    if (fr && !fr.rec) frSave();
-    const f = !isRec(d, cur) && frameOf(d, cur);
-    store.defaults[cur.slug] = { pick: { ...p }, frame: f ? { ...f } : null, textless: Boolean((d.textless || {})[cur.slug]), at: Date.now() };
-    msg(`${cur.name}: Global set. Other decks take this art${f ? ' and frame' : ''} where the card has no pick yet.`);
-  } else { store.defaults[cur.slug] = { off: true, at: Date.now() }; msg(`${cur.name}: not Global now. Decks keep what they already took.`); }
-  persist();
-};
 $('selall').onclick = () => { shownSlugs.forEach(s => sel.add(s)); mq = []; renderWall(); };
 $('selclear').onclick = () => { sel.clear(); mq = []; renderWall(); };
 $('selgo').onclick = downloadSelected;
-for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug];
-  // Textless moves the type line, so an unlocked frame is set by the rule again (a locked one stays).
-  const p = d.picks[cur.slug], fo = frameOf(d, cur);
-  if (f === 'textless' && p && p.w && fo && !fo.lock && !isRec(d, cur)) {
-    Object.assign(fo, Object.fromEntries(Object.entries(ruleBox(d, cur, p, fo.r)).map(([k, v]) => [k, Math.round(v)])));
-    if (fr && fr.e === cur) { Object.assign(fr, ruleBox(d, cur, p, fr.r)); frFit(); }
-  }
-  persist(); if (fr) frDraw(); };
+for (const f of FLAGS) $('s' + f).onchange = ev => { const d = D(); d[f] = d[f] || {}; if (ev.target.checked) d[f][cur.slug] = true; else delete d[f][cur.slug]; persist(); if (fr) frDraw(); };
 $('zprev').onclick = () => step(-1);
 $('znext').onclick = () => step(1);
 $('zclose').onclick = () => $('zoom').close();
 $('zpick').onclick = () => zarts ? useArt(zarts[zn]) : pick(view[zn]);
+$('zglobal').onclick = () => makeGlobal(zarts[zn]);
 $('zsize').onclick = () => { const a = $('zimg').classList.toggle('actual'); $('zsize').textContent = a ? 'Fit' : 'Full size'; };
 $('zsave').onclick = () => { if (zarts) { saveArt(cur, { lib: zarts[zn].id }); return; } const s = info(view[zn]) || {}; if (s.url) saveArt(cur, { src: s.src, url: s.url }); };
 $('zoom').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
@@ -1959,21 +1750,10 @@ $('form').onsubmit = async ev => {
   finally { $('save').disabled = false; }
 };
 $('editList').onclick = () => { $('dname').value = deck; $('dlist').value = D().list; $('dlg').showModal(); };
-for (const [id, T] of Object.entries(THEMES)) if (id !== 'original') { const o = el('option'); o.value = id; o.label = T.label; $('dthemes').append(o); }
-$('dmode').onchange = ev => setDeck('mode', ev.target.value);
-$('dtheme').onchange = ev => setDeck('theme', ev.target.value.trim().slice(0, 60));
 $('ddpi').onchange = ev => { const v = Math.round(Number(ev.target.value)); if (v >= 150 && v <= 2400) setDeck('dpi', v); else { msg('The DPI is a number from 150 to 2400.', true); showSet(); } };
-// The card's own mode and sound effect: an empty choice follows the deck (mode) or the card's type (sound effect).
-for (const [id, key] of [['smode', 'cmode'], ['ssfx', 'sfx']]) $(id).onchange = ev => {
-  const d = D(); d[key] = d[key] || {};
-  if (ev.target.value) d[key][cur.slug] = ev.target.value; else delete d[key][cur.slug];
-  persist(); cardMode(); frameButton(); showFrame();
-};
-$('export').onclick = doExport;
+$('work').onclick = $('workBtn').onclick = doWork;
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value = ''; };
-$('sendBtn').onclick = sendToPc;
-$('finFile').onchange = e => { const f = e.target.files[0]; if (f && addTarget) addFinished(addTarget, f); e.target.value = ''; };
 $('refresh').onclick = async () => {
   $('refresh').disabled = true;
   try { const diff = await buildDeck(deck, D().list, true); openDeck(deck); if (diff && (diff.added.length || diff.removed.length)) msg(`Refreshed. ${diffNote(diff)}`); } catch (err) { msg(`The lookup stopped: ${err.message}.`, true); progress(0, 0); }
@@ -1982,7 +1762,7 @@ $('refresh').onclick = async () => {
 // One press for everything (operator, 2026-12-12). A deck is rebuilt only when its Scryfall data is older than a
 // week (new printings come with sets), or was built before the page kept legality or the build time. The sync
 // itself already sends and takes only what differs, and the library reloads only art whose bytes changed.
-const stale = d => d.v < 6 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
+const stale = d => d.v < 7 || !d.at || Date.now() - d.at > 7 * 864e5 || d.entries.some(e => e.kind === 'card' && !e.back_of && e.legal == null);
 async function refreshAll() {
   if (refreshing) return;
   refreshing = true; renderChips();
@@ -2002,60 +1782,19 @@ async function refreshAll() {
   msg([did.length ? `Refreshed ${did.join(', ')}.` : '', good ? `${good} deck${good === 1 ? ' was' : 's were'} already up to date.` : '',
     failed.length ? `Stopped on ${failed.join(', ')}: press Refresh all again.` : '', sync.token ? '' : 'Sync is off on this device.'].filter(Boolean).join(' '), failed.length > 0);
 }
-// The quick route (operator, 2026-12-09): no hand framing. Every pick still on a Scryfall crop moves to the best
-// mtgpics art for that card (best tier, then the widest), then every frame is redone and unlocked for the operator's
-// QC, by ruleBox. A card with a finished ChatGPT image keeps its pick.
-async function autoFrame() {
-  if (!(await ask('Frame every card in this deck by rule? Crop picks move to mtgpics art where it exists, and every frame you made is replaced and unlocked.'))) return;
-  if (D().v < 3) await buildDeck(deck, D().list, true);
-  const d = D(), name = deck, todo = d.entries.filter(e => d.picks[e.slug]);
-  const m = o => new Promise(res => info(o) ? res() : measure(o, new Image(), res));
-  const pool = async (items, fn) => { const q = [...items]; await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) await fn(q.shift()); })); };
-  let n = 0, moved = 0; const crops = [];
-  await pool(todo, async e => {
-    const p = d.picks[e.slug], o = e.opts.find(x => x.k === p.k);
-    if (o && !(d.done || {})[e.slug]) {
-      await m(o);
-      let best = info(o).src === 'mtgpics' ? o : null;
-      if (!best) {
-        await Promise.all(e.opts.map(m));
-        best = e.opts.filter(x => info(x).src === 'mtgpics').sort((a, b) => tier(a) - tier(b) || info(b).w - info(a).w)[0];
-      }
-      if (best) {
-        const s = info(best); if (best.k !== p.k) moved++;
-        Object.assign(p, { k: best.k, set: best.set, num: best.num, artist: best.artist, src: s.src, url: s.url, w: s.w, h: s.h, ub: best.ub });
-      } else crops.push(e.name);
-    }
-    progress(++n, todo.length); msg(`Checking art (${n} of ${todo.length})`);
-  });
-  if (deck !== name) return;
-  d.frame = {};
-  for (const e of todo) {
-    const p = d.picks[e.slug], r = ratioOf(e);
-    if (!p.w || isRec(d, e)) continue;
-    const b = ruleBox(d, e, p, r);
-    d.frame[e.slug] = { k: p.k, r, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), lock: false };
-  }
-  persistSizes(); persist(); progress(0, 0); renderChips(); renderWall();
-  msg(`Framed ${Object.keys(d.frame).length} cards; ${moved} picks moved to mtgpics art.` + (crops.length ? ` Still Scryfall crops (no mtgpics art): ${crops.join(', ')}.` : ''));
-}
-$('auto').onclick = async () => {
-  $('auto').disabled = true;
-  try { await autoFrame(); } catch (err) { msg(`Framing stopped: ${err.message}.`, true); progress(0, 0); }
-  finally { $('auto').disabled = false; }
-};
 $('deckBtn').onclick = $('menuBtn').onclick = () => $('menu').showModal();
 $('menu').addEventListener('click', ev => { if (ev.target === $('menu') || ev.target.closest('button')) $('menu').close(); });   // any button, or the backdrop
 $('selBtn').onclick = toggleSelect;
 $('useGlobal').onclick = async () => {
-  const d = D(), n = d.entries.filter(e => defOf(e.slug) && d.picks[e.slug] && d.picks[e.slug].k !== defOf(e.slug).pick.k).length;
-  if (n && !(await ask(`${n} card${n === 1 ? '' : 's'} in ${deck} will change to the Global art, frame and Textless. Their own picks are replaced.`))) return;
-  const got = applyDefaults(d, true); if (got) persist(); renderChips(); renderWall();
-  msg(got ? `${got} card${got === 1 ? ' now uses' : 's now use'} the Global art.` : 'Every card with a Global art uses it already.');
+  const d = D(), todo = d.entries.filter(e => { const g = globalOf(e), p = d.picks[e.slug]; return g && p && p.lib !== g.id && !(d.skip || {})[e.slug]; });
+  if (!todo.length) { msg('Every card with a Global art uses it already.'); return; }
+  if (!(await ask(`${plural(todo.length, 'card')} in ${deck} will change to the Global art. What ${todo.length === 1 ? 'it holds' : 'they hold'} now is replaced.`))) return;
+  for (const e of todo) { d.picks[e.slug] = libPick(globalOf(e)); delete (d.rev || {})[e.slug]; }
+  persist(); renderChips(); renderWall();
+  msg(`${plural(todo.length, 'card')} now ${todo.length === 1 ? 'uses' : 'use'} the Global art.`);
 };
 $('del').onclick = async () => {
-  if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Export first if you need the picks.`))) return;
-  idbDo('readwrite', s => s.delete(IDBKeyRange.bound(deck + '/', deck + '/￿'))).catch(() => {});
+  if (!(await ask(`Delete the deck "${deck}" and its picks from this device? Download the work file first if you need the picks.`))) return;
   store.gone[deck] = Date.now();   // so the delete reaches the other devices
   delete store.decks[deck]; persist(); deck = Object.keys(store.decks)[0] || null;
   if (deck) openDeck(deck); else { $('tools').hidden = true; renderChips(); renderWall(); }
