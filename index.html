@@ -246,7 +246,7 @@ dialog.form textarea{height:38vh}
 dialog.form input[type=checkbox]{width:22px;height:22px;flex:none;padding:0}
 .plist{max-height:44vh;overflow:auto;margin:8px 0;border-block:2px solid var(--line)}
 dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:center;margin:0;padding:8px 2px;font-weight:500}
-.plist label.off{opacity:.5}.plist label span{margin-left:auto;opacity:.7;white-space:nowrap}
+.plist label.off{opacity:.5}.plist input[type=number]{margin-left:auto;width:4.2em;font:inherit;padding:4px 6px;text-align:center}.plist label span{margin-left:auto;opacity:.7;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.slot,.tile{transition:transform .12s}.slot:active,.tile:active{transform:scale(.96)}}
 @media(max-width:600px){.wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>
@@ -382,7 +382,7 @@ dialog.form .plist label,dialog.form .pone{display:flex;gap:10px;align-items:cen
   <p class="note" id="pdfNote"></p>
   <div class="acts"><button type="button" id="pdfAll">Tick all</button><button type="button" id="pdfNone">Tick none</button></div>
   <div class="plist" id="pdfList"></div>
-  <label class="pone"><input type="checkbox" id="pdfSplit"> A file for each sheet of 8 (a phone uploads 30 MB at most)</label>
+  <label class="pone"><input type="checkbox" id="pdfSplit" checked> Files of 24 MB at most, a few sheets each (a phone uploads 30 MB at most)</label>
   <div class="acts"><button type="button" id="pdfCancel">Close</button><button class="go" id="pdfGo">Build the PDF</button></div>
 </dialog>
 
@@ -1246,7 +1246,7 @@ function workData() {
   return { schema: 'mtg-proxy-work/v3', deck, dpi: setOf(d).dpi, theme: d.theme || '', list: d.list, made: new Date().toISOString(),
     globals: Object.fromEntries(Object.entries(store.globals).map(([s, g]) => [s, g.id])), themes: {},
     cards: d.entries.map(e => { const a = rvOf(d, e), r = (d.rev || {})[e.slug];
-      return { slug: e.slug, name: e.name, kind: e.kind, qty: e.qty, type: e.type, shape: ratioOf(e), step: stepOf(d, e),
+      return { slug: e.slug, name: e.name, kind: e.kind, qty: copiesOf(d, e), type: e.type, shape: ratioOf(e), step: stepOf(d, e),
         ...Object.fromEntries(FLAGS.map(f => [f, !!(d[f] || {})[e.slug]])), note: (d.notes || {})[e.slug] || '', pick: d.picks[e.slug] || null,
         ...(decided(d, e, a) ? { review: { id: a.id, frame: r.frame || null, note: r.note || '', ...(a.stage === 'final' ? { again: true } : {}) } } : {}) }; }) };
 }
@@ -1728,24 +1728,43 @@ function buildPdf(cards) {
   for (const b of parts) { out.set(b, o); o += b.length; }
   return out;
 }
+// The cards as files of whole sheets, the pictures of one file under `limit` bytes together: a phone uploads 30 MB at most.
+function pdfFiles(cards, limit) {
+  const per = PDF.cols * PDF.rows, files = []; let cur = [], seen = new Set(), size = 0;
+  for (let i = 0; i < cards.length; i += per) {
+    const sheet = cards.slice(i, i + per), add = [...new Map(sheet.filter(c => !seen.has(c.key)).map(c => [c.key, c.u8.length])).values()].reduce((a, b) => a + b, 0);
+    if (cur.length && size + add > limit) { files.push(cur); cur = []; seen = new Set(); size = 0; i -= per; continue; }   // this sheet opens the next file
+    cur.push(...sheet); sheet.forEach(c => seen.add(c.key)); size += add;
+  }
+  if (cur.length) files.push(cur);
+  return files;
+}
 
 // ---------- the print PDF: the tick list ----------
+// How many of a card print: the number set in the print list, else the decklist's.
+const copiesOf = (d, e) => { const n = (d.copies || {})[e.slug]; return n > 0 ? n : e.qty || 1; };
 // A card prints when it holds final art whose render the PC has filed: plain, or Textless where the card is ticked so.
 function printArt(d, e) { const p = d.picks[e.slug], a = p && p.lib && libArt(p.lib), v = (d.textless || {})[e.slug] ? 'tl' : ''; return a && printKey(a, v) ? { a, v } : null; }
-function pdfCount() { const d = D(), n = [...$('pdfList').querySelectorAll('input:checked')].reduce((t, c) => t + ((d.entries.find(e => e.slug === c.value) || {}).qty || 1), 0); $('pdfGo').textContent = n ? `Build the PDF: ${plural(n, 'card')}, ${plural(Math.ceil(n / 8), 'sheet')}` : 'Build the PDF'; $('pdfGo').disabled = !n; }
+function pdfCount() { const d = D(), n = [...$('pdfList').querySelectorAll('input[type=checkbox]:checked')].reduce((t, c) => { const e = d.entries.find(x => x.slug === c.value); return t + (e ? copiesOf(d, e) : 1); }, 0); $('pdfGo').textContent = n ? `Build the PDF: ${plural(n, 'card')}, ${plural(Math.ceil(n / 8), 'sheet')}` : 'Build the PDF'; $('pdfGo').disabled = !n; }
 function openPdf() {
   const d = D(), list = $('pdfList'); list.textContent = '';
   const rows = d.entries.filter(e => !(d.skip || {})[e.slug]).sort((a, b) => Boolean(printArt(d, b)) - Boolean(printArt(d, a)));   // the cards that can print lead
   let ready = 0;
   for (const e of rows) {
     const ok = printArt(d, e), l = el('label', ok ? '' : 'off'), c = el('input'); c.type = 'checkbox'; c.value = e.slug; c.checked = Boolean(ok); c.disabled = !ok; c.onchange = pdfCount;
-    l.append(c, e.name, el('span', '', ok ? (e.qty > 1 ? `x ${e.qty}` : '') : 'not ready')); list.append(l); ready += ok ? 1 : 0;
+    l.append(c, e.name);
+    if (ok) {   // how many print: a token the deck makes many of wants more than one
+      const q = el('input'); q.type = 'number'; q.min = 1; q.max = 99; q.inputMode = 'numeric'; q.value = copiesOf(d, e); q.title = `How many ${e.name} to print`; q.setAttribute('aria-label', q.title);
+      q.onchange = () => { const n = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)); q.value = n; d.copies = d.copies || {}; if (n === (e.qty || 1)) delete d.copies[e.slug]; else d.copies[e.slug] = n; persist(); pdfCount(); };
+      l.append(q);
+    } else l.append(el('span', '', 'not ready'));
+    list.append(l); ready += ok ? 1 : 0;
   }
   $('pdfNote').textContent = `${ready} of ${plural(rows.length, 'card')} in ${deck} ${ready === 1 ? 'has' : 'have'} a finished card from the PC. Letter, landscape, 8 cards a sheet, each with its own 1/16 inch of bleed. Print at 100%, with no scaling.`;
   pdfCount(); $('pdfDlg').showModal();
 }
 async function doPdf() {
-  const d = D(), want = [...$('pdfList').querySelectorAll('input:checked')].map(c => d.entries.find(e => e.slug === c.value)).filter(e => e && printArt(d, e));
+  const d = D(), want = [...$('pdfList').querySelectorAll('input[type=checkbox]:checked')].map(c => d.entries.find(e => e.slug === c.value)).filter(e => e && printArt(d, e));
   if (!want.length) return;
   $('pdfGo').disabled = true;
   try {
@@ -1753,12 +1772,12 @@ async function doPdf() {
     for (const [i, e] of want.entries()) {
       const { a, v } = printArt(d, e); $('pdfGo').textContent = `Loading ${i + 1} of ${want.length}`;
       const b = await libPrint(a, v); if (!b) throw new Error(`the finished card of ${e.name} did not load`);
-      const u8 = new Uint8Array(await b.arrayBuffer()); for (let k = 0; k < (e.qty || 1); k++) cards.push({ key: printKey(a, v), u8 });
+      const u8 = new Uint8Array(await b.arrayBuffer()); for (let k = 0; k < copiesOf(d, e); k++) cards.push({ key: printKey(a, v), u8 });
     }
-    const split = $('pdfSplit').checked, sets = split ? Array.from({ length: Math.ceil(cards.length / 8) }, (_, i) => cards.slice(i * 8, i * 8 + 8)) : [cards];
+    const split = $('pdfSplit').checked, sets = split ? pdfFiles(cards, 24e6) : [cards], many = sets.length > 1;
     for (const [i, set] of sets.entries()) {
-      downloadBlob(new Blob([buildPdf(set)], { type: 'application/pdf' }), `${deck}-print${split ? '-' + String(i + 1).padStart(2, '0') : ''}.pdf`);
-      if (split) await new Promise(r => setTimeout(r, 500));   // a browser drops downloads that start together
+      downloadBlob(new Blob([buildPdf(set)], { type: 'application/pdf' }), `${deck}-print${many ? `-${i + 1}of${sets.length}` : ''}.pdf`);
+      if (many) await new Promise(r => setTimeout(r, 500));   // a browser drops downloads that start together
     }
     $('pdfDlg').close(); msg(`Saved ${plural(sets.length, 'PDF')} with ${plural(cards.length, 'card')} to Downloads.`);
   } catch (err) { msg(`The PDF stopped: ${err.message}.`, true); }
