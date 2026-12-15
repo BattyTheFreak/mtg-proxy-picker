@@ -879,7 +879,9 @@ function slot(e) {
   const tint = el('span', 'tint'); tint.style.background = manaFill(e.colors); b.append(tint);
   if (p && (a || p.url || p.lib)) { const i = el('img'); i.loading = 'lazy'; i.alt = ''; if (a) libSrc(i, a, 't'); else picSrc(i, p, 't'); b.append(i); }   // a card in Review shows its candidate
   const badge = el('span', 'badge', on ? '✓' : p ? null : String(e.opts.length)); if ((p || step === 'skip') && !on) badge.innerHTML = ICON[step];
-  b.append(badge, el('span', 'plate', copiesOf(d, e) > 1 ? `${copiesOf(d, e)}x ${e.name}` : e.name));
+  const plate = el('span', 'plate', copiesOf(d, e) > 1 ? `${copiesOf(d, e)}x ${e.name}` : e.name), pi = printInfo(d, e);
+  if (pi) plate.append(el('small', pi.st === 'printed' ? '' : 'short', pi.text));   // printed or not, how many, and whether that print is this version (the operator, 2026-12-15)
+  b.append(badge, plate);
   b.onclick = () => {
     if (!selecting) { openSheet(e); return; }
     if (!p) { msg(`${e.name} has no pick yet, so there is nothing to download.`); return; }
@@ -1187,6 +1189,7 @@ function renderGallery() {
     i.alt = ''; libSrc(i, a, 't');
     if (a === G) t.append(el('span', 'tag glob', 'Global'));
     t.append(el('span', 'tag', a.theme || 'Generic'), el('span', 'tag', `${dpiOf(a)} DPI`));
+    if (printKey(a, '') || printKey(a, 'tl')) t.append(el('span', 'tag', 'Framed'));   // its finished card is on file; the art itself stays bare for edits
     b.setAttribute('aria-label', `View final art${a.theme ? ', theme ' + a.theme : ''}${a === G ? ', the Global' : ''}`);
     b.append(i, t); b.onclick = () => zoomLib(n); g.append(b);
   });
@@ -1405,8 +1408,11 @@ function frDraw() {
   if (fr.a) { facts([art, ['At Claude', 'gpt'], ['Your decision is in the work file'], size]); return; }
   if (fr.p.lib) {   // finished art
     const x = libArt(fr.p.lib);
+    const pi = printInfo(d, e);
     facts([art, ['Final art', 'ok'], x ? [MADE[x.made] || x.made] : null, x ? [x.theme || 'Generic'] : null, x && globalOf(e) === x ? ['Global', 'ok'] : null,
-      size, [`${Math.round(fr.p.h / 3.5)} DPI`, fr.p.h >= dpi * 3.5 ? 'ok' : 'up']]);
+      size, [`${Math.round(fr.p.h / 3.5)} DPI`, fr.p.h >= dpi * 3.5 ? 'ok' : 'up'],
+      pi && pi.framed ? ['Framed', 'ok', 'The finished card from the PC is on file: no new Proxyshop render is needed'] : ['Not framed yet', 'up'],
+      pi ? [pi.long, pi.st === 'printed' ? 'ok' : 'up'] : null]);
     return;
   }
   const s = stepOf(d, e);   // a picked printing, on its way to Claude
@@ -1798,6 +1804,15 @@ const printState = (m, key) => !m ? '' : !key || m.k === key ? 'printed' : 'chan
 console.assert(printState(null, 'a') === '' && printState({ k: 'a' }, 'a') === 'printed' && printState({ k: 'a' }, 'b') === 'changed'
   && printState({ k: '' }, '') === 'printed' && printState({ k: '' }, 'b') === 'changed', 'printState');
 const PRINT_WORD = { printed: 'PDF printed', changed: 'changed since print' };
+// What the wall and the card sheet say about a card's print: null for a card with no finished card and no mark.
+// -> { st, text (short, for the wall), long (for the sheet), framed: the PC's finished card is on file }
+function printInfo(d, e) {
+  const ok = printArt(d, e), m = (d.printed || {})[e.slug], st = printState(m, ok ? printKey(ok.a, ok.v) : '');
+  if (!ok && !m) return null;
+  const when = m ? new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+  return { st, framed: Boolean(ok), text: st === 'printed' ? `Printed ${m.n}x` : st === 'changed' ? `Printed ${m.n}x, changed since` : 'Not printed',
+    long: st === 'printed' ? `PDF printed: ${m.n}x on ${when}, this version` : st === 'changed' ? `PDF printed: ${m.n}x on ${when}, an older version` : 'Not printed' };
+}
 function setCopies(n) {   // the sheet's print count; the decklist's own number needs no record
   const d = D(); n = Math.min(99, Math.max(1, Math.round(Number(n)) || 1));
   d.copies = d.copies || {}; if (n === (cur.qty || 1)) delete d.copies[cur.slug]; else d.copies[cur.slug] = n;
@@ -1837,8 +1852,8 @@ async function doPdf() {
       if (many) await new Promise(r => setTimeout(r, 500));   // a browser drops downloads that start together
     }
     d.printed = d.printed || {};   // a built PDF counts as printed; the mark syncs with the deck
-    for (const e of want) { const { a, v } = printArt(d, e); d.printed[e.slug] = { k: printKey(a, v), n: copiesOf(d, e), at: Date.now() }; }
-    persist();
+    for (const e of want) { const { a, v } = printArt(d, e); const k = printKey(a, v), was = d.printed[e.slug]; d.printed[e.slug] = { k, n: (was && was.k === k ? was.n : 0) + copiesOf(d, e), at: Date.now() }; }   // n: every copy printed of this version
+    persist(); renderWall();
     $('pdfDlg').close(); msg(`Saved ${plural(sets.length, 'PDF')} with ${plural(cards.length, 'card')} to Downloads, and marked ${plural(want.length, 'card')} as PDF printed.`);
   } catch (err) { msg(`The PDF stopped: ${err.message}.`, true); }
   finally { pdfCount(); }
