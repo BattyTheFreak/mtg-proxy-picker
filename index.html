@@ -1803,15 +1803,15 @@ function printArt(d, e) { const p = d.picks[e.slug], a = p && p.lib && libArt(p.
 const printState = (m, key) => !m ? '' : !key || m.k === key ? 'printed' : 'changed';
 console.assert(printState(null, 'a') === '' && printState({ k: 'a' }, 'a') === 'printed' && printState({ k: 'a' }, 'b') === 'changed'
   && printState({ k: '' }, '') === 'printed' && printState({ k: '' }, 'b') === 'changed', 'printState');
-const PRINT_WORD = { printed: 'PDF printed', changed: 'changed since print' };
+const PRINT_WORD = { printed: 'PDF printed', changed: 'not printed, old version printed' };   // a changed card reads as not printed (the operator, 2026-12-15)
 // What the wall and the card sheet say about a card's print: null for a card with no finished card and no mark.
 // -> { st, text (short, for the wall), long (for the sheet), framed: the PC's finished card is on file }
 function printInfo(d, e) {
   const ok = printArt(d, e), m = (d.printed || {})[e.slug], st = printState(m, ok ? printKey(ok.a, ok.v) : '');
   if (!ok && !m) return null;
   const when = m ? new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
-  return { st, framed: Boolean(ok), text: st === 'printed' ? `Printed ${m.n}x` : st === 'changed' ? `Printed ${m.n}x, changed since` : 'Not printed',
-    long: st === 'printed' ? `PDF printed: ${m.n}x on ${when}, this version` : st === 'changed' ? `PDF printed: ${m.n}x on ${when}, an older version` : 'Not printed' };
+  return { st, framed: Boolean(ok), text: st === 'printed' ? `Printed ${m.n}x` : st === 'changed' ? `Not printed (old version ${m.n}x)` : 'Not printed',
+    long: st === 'printed' ? `PDF printed: ${m.n}x on ${when}, this version` : st === 'changed' ? `Not printed: this version is new (the old one printed ${m.n}x on ${when})` : 'Not printed' };
 }
 function setCopies(n) {   // the sheet's print count; the decklist's own number needs no record
   const d = D(); n = Math.min(99, Math.max(1, Math.round(Number(n)) || 1));
